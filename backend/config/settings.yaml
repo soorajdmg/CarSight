@@ -1,0 +1,54 @@
+thresholds:
+  fuel:
+    warning: 15.0      # %
+    critical: 5.0      # %
+    hysteresis: 2.0    # %
+  battery_low:
+    warning: 11.8      # V
+    critical: 11.0     # V
+    hysteresis: 0.2    # V
+  battery_high:
+    warning: 14.8      # V
+    critical: 15.2     # V
+    hysteresis: 0.2    # V
+  engine_temp:
+    warning: 105.0     # °C
+    critical: 115.0    # °C
+    hysteresis: 3.0    # °C
+  overspeed:
+    limit: 80.0        # km/h
+    hysteresis: 3.0    # km/h
+
+calibration:
+  fuel:
+    code_min: 85
+    code_max: 938
+    v_min: 0.0
+    v_max: 100.0
+  battery:
+    code_min: 85
+    code_max: 938
+    v_min: 9.0
+    v_max: 16.0
+
+timeouts:
+  adc_freshness_ms: 500
+  sim_freshness_ms: 500
+  nav_freshness_ms: 30000
+  ws_stale_ms: 1000
+
+rates:
+  adc_hz: 20
+  sim_hz: 20
+  freshness_hz: 10
+  ws_publish_hz: 10
+  ble_notify_hz: 5
+  log_hz: 1
+
+ble:
+  device_name: "CarSight"
+  base_uuid: "4f0a0000-6c2b-4d1e-9a3f-2b7c8e5d1a60"
+
+server:
+  host: "localhost"
+  port: 8080

@@ -18,28 +18,28 @@ Status legend: `[ ]` = todo | `[x]` = done | `[~]` = in-progress | `[!]` = block
 
 > Goal: One command installs everything. CI runs on every commit.
 
-- [ ] **T-00-01** — Initialise git repo with the folder structure from CONTEXT.md
+- [x] **T-00-01** — Initialise git repo with the folder structure from CONTEXT.md
   - `backend/`, `dashboard/`, `mobile/`, `hardware/`, `deploy/`, `docs/`
   - Add `.gitignore` for Python (`__pycache__`, `.venv`), Node (`node_modules`, `dist`), Flutter (`.dart_tool`, `build`)
   - **Done when:** `git status` is clean after first commit
 
-- [ ] **T-00-02** — Backend Python environment
+- [x] **T-00-02** — Backend Python environment
   - `python3.11 -m venv .venv`; `pip install spidev dbus-python websockets pyyaml aiofiles pytest pytest-asyncio`
   - Create `backend/requirements.txt`
   - **Done when:** `pytest backend/tests/` runs (0 tests, no errors)
 
-- [ ] **T-00-03** — Dashboard scaffold
+- [x] **T-00-03** — Dashboard scaffold
   - `npm create vite@latest dashboard -- --template react-ts`
   - Install `vitest`, `@testing-library/react`, `@testing-library/user-event`
   - Delete boilerplate (`App.css`, demo counter)
   - **Done when:** `npm run dev` serves blank page; `npm test` passes
 
-- [ ] **T-00-04** — Flutter app scaffold
+- [x] **T-00-04** — Flutter app scaffold
   - `flutter create mobile --platforms android,ios`
   - Add `flutter_blue_plus` to `pubspec.yaml`
   - **Done when:** `flutter test` passes; app builds on a device
 
-- [ ] **T-00-05** — Shared config file
+- [x] **T-00-05** — Shared config file
   - Create `backend/config/settings.yaml` using values from CONTEXT.md § Constants
   - Validate schema at startup; crash with a clear error if a key is missing
   - **Done when:** backend reads and prints config on first run
@@ -56,13 +56,13 @@ Status legend: `[ ]` = todo | `[x]` = done | `[~]` = in-progress | `[!]` = block
   - Verify wiper voltages with a multimeter at 0%, 50%, 100% positions
   - **Done when:** Multimeter reads ~0 V, ~1.65 V, ~3.3 V at each knob extreme
 
-- [ ] **T-01-02** — `hal/adc_mcp3008.py`
+- [x] **T-01-02** — `hal/adc_mcp3008.py`
   - Class `AdcMcp3008` with method `read_channel(ch: int) -> int` returning 0–1023
   - Enable SPI via `raspi-config` or `dtparam=spi=on` in `/boot/config.txt`
   - Use `spidev`; bus 0, device 0, speed 1 MHz
   - **Done when:** `python -c "from hal.adc_mcp3008 import AdcMcp3008; a=AdcMcp3008(); print(a.read_channel(0))"` prints a number, knob changes it
 
-- [ ] **T-01-03** — `hal/mock_adc.py`
+- [x] **T-01-03** — `hal/mock_adc.py`
   - Same interface as `AdcMcp3008`; returns configurable values for testing
   - **Done when:** Unit tests in `backend/tests/test_hal.py` pass on a laptop (no Pi needed)
 
@@ -77,7 +77,7 @@ Status legend: `[ ]` = todo | `[x]` = done | `[~]` = in-progress | `[!]` = block
 
 > Goal: Raw ADC codes become filtered, calibrated engineering values with validity state.
 
-- [ ] **T-02-01** — `sensors/sensor_service.py`
+- [x] **T-02-01** — `sensors/sensor_service.py`
   - Samples `AdcMcp3008` at 20 Hz using `asyncio` periodic task
   - Applies median-of-5 filter, then 4-sample moving average
   - Fault band check (see CONTEXT.md § ADC Bands): 3 consecutive out-of-band → FAULT
@@ -100,7 +100,7 @@ Status legend: `[ ]` = todo | `[x]` = done | `[~]` = in-progress | `[!]` = block
 
 > Goal: Speed, RPM, and engine temp are generated in software, tagged SIMULATED.
 
-- [ ] **T-03-01** — `sim/vehicle_model.py`
+- [x] **T-03-01** — `sim/vehicle_model.py`
   - Generates speed (0–180 km/h), RPM via gear table, engine temp (warm-up curve)
   - All values tagged `SIMULATED`
   - Runs at 20 Hz via asyncio task; pushes to state_store
@@ -116,14 +116,14 @@ Status legend: `[ ]` = todo | `[x]` = done | `[~]` = in-progress | `[!]` = block
 
 > Goal: Every consumer reads from one place; stale data is never shown as live.
 
-- [ ] **T-04-01** — `core/state_store.py`
+- [x] **T-04-01** — `core/state_store.py`
   - Dictionary of `SignalRecord` keyed by signal name
   - `update(record)` — replaces entry, fires callbacks
   - `subscribe(callback)` — registers subscriber
   - Thread-safe (use `asyncio.Lock` or queue-based)
   - **Done when:** Unit test: update + subscribe fires callback with correct record
 
-- [ ] **T-04-02** — `core/freshness_monitor.py`
+- [x] **T-04-02** — `core/freshness_monitor.py`
   - Runs at 10 Hz; for each record, if `now - timestamp > timeout` → set status to STALE
   - Timeouts from CONTEXT.md § Freshness Timeouts
   - **Done when:** Unit test: inject a LIVE record, advance mock clock past timeout, assert status = STALE
@@ -138,7 +138,7 @@ Status legend: `[ ]` = todo | `[x]` = done | `[~]` = in-progress | `[!]` = block
 
 > Goal: Warnings fire at correct thresholds, latch correctly, and clear only after hysteresis.
 
-- [ ] **T-05-01** — `warnings/warning_manager.py`
+- [x] **T-05-01** — `warnings/warning_manager.py`
   - Subscribes to state_store changes
   - Evaluates all 5 warning rules from CONTEXT.md § Warning Thresholds
   - Each warning has: id, level (info/warning/critical), active, latched
@@ -159,7 +159,7 @@ Status legend: `[ ]` = todo | `[x]` = done | `[~]` = in-progress | `[!]` = block
 
 > Goal: Dashboard gets live JSON state at 10 Hz; backend restarts cleanly.
 
-- [ ] **T-06-01** — `comms/ws_server.py`
+- [x] **T-06-01** — `comms/ws_server.py`
   - Serves `/` → built dashboard `dist/` files (static)
   - WebSocket at `/ws` — sends full state JSON at 10 Hz
   - Also sends on-change events (warnings, BLE connect/disconnect)
@@ -167,7 +167,7 @@ Status legend: `[ ]` = todo | `[x]` = done | `[~]` = in-progress | `[!]` = block
   - JSON format: see CONTEXT.md § WebSocket Message
   - **Done when:** `wscat -c ws://localhost:8080/ws` shows JSON updates at 10 Hz
 
-- [ ] **T-06-02** — `useVehicleSocket` hook (dashboard)
+- [x] **T-06-02** — `useVehicleSocket` hook (dashboard)
   - Connects to `ws://localhost:8080/ws`
   - Reconnects with exponential back-off on close
   - If no message for 1 s → marks all signals STALE locally
@@ -185,7 +185,7 @@ Status legend: `[ ]` = todo | `[x]` = done | `[~]` = in-progress | `[!]` = block
 
 > Goal: All 5 gauges visible, readable at arm's length, with correct colours and warning panel.
 
-- [ ] **T-07-01** — SVG gauge components
+- [x] **T-07-01** — SVG gauge components
   - `Speedometer` — 0–180 km/h, needle animates with CSS transform
   - `Tachometer` — 0–8000 RPM, red zone above 6500
   - `FuelGauge` — 0–100%, amber warning below 15%, red below 5%
@@ -195,24 +195,24 @@ Status legend: `[ ]` = todo | `[x]` = done | `[~]` = in-progress | `[!]` = block
   - Each shows small `SIM` badge when status = SIMULATED
   - **Done when:** Vitest snapshot tests pass; Storybook or standalone dev page shows all gauges
 
-- [ ] **T-07-02** — `WarningPanel` component
+- [x] **T-07-02** — `WarningPanel` component
   - Lists active warnings sorted by severity (critical first)
   - Critical = red, warning = amber, info = blue/white
   - Acknowledge button sends `ack_warning` command
   - **Done when:** Unit test: inject warning list, assert correct colours and sort order
 
-- [ ] **T-07-03** — `NavigationPanel` component
+- [x] **T-07-03** — `NavigationPanel` component
   - Shows manoeuvre icon (arrow SVG per type), distance, street name
   - Hidden when no active instruction
   - **Done when:** Unit test: inject nav data, assert correct icon and text
 
-- [ ] **T-07-04** — `StatusBar`, `TripPanel`, `DiagnosticsScreen`
+- [x] **T-07-04** — `StatusBar`, `TripPanel`, `DiagnosticsScreen`
   - StatusBar: BLE icon (green/grey), clock, day/night toggle
   - TripPanel: distance, duration, avg speed, max speed
   - DiagnosticsScreen: shown at boot until backend reports `ready`; lists pass/fail per subsystem
   - **Done when:** Vitest tests pass for each; DiagnosticsScreen hides on backend `ready` message
 
-- [ ] **T-07-05** — Day/Night themes
+- [x] **T-07-05** — Day/Night themes
   - Two CSS themes; identical warning colours in both
   - Toggle via `set_theme` command or by schedule
   - **Done when:** TC-23 passes (all values and warning colours readable in both modes)
@@ -227,14 +227,14 @@ Status legend: `[ ]` = todo | `[x]` = done | `[~]` = in-progress | `[!]` = block
 
 > Goal: Pi advertises CarSight service; phone can connect and receive telemetry.
 
-- [ ] **T-08-01** — `comms/ble/codec.py`
+- [x] **T-08-01** — `comms/ble/codec.py`
   - `encode_telemetry(state) -> bytes` — 18-byte little-endian pack (see CONTEXT.md § BLE Formats)
   - `encode_fuel(state) -> bytes` — 4-byte pack
   - `encode_device_status(state) -> bytes` — 8-byte pack
   - `decode_navigation(data: bytes) -> NavInstruction` — validates, raises on invalid
   - **Done when:** Unit tests cover each codec function; invalid nav writes raise `ValueError`
 
-- [ ] **T-08-02** — `comms/ble/gatt_server.py`
+- [x] **T-08-02** — `comms/ble/gatt_server.py`
   - Registers CarSight GATT service with BlueZ via D-Bus
   - UUIDs, properties from CONTEXT.md § BLE GATT Profile
   - Pushes telemetry notify at 5 Hz, fuel on change ≥ 0.5% or every 1 s
