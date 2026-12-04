@@ -41,11 +41,11 @@ export function EmptyView({ icon, title, hint }: { icon: keyof typeof ICON; titl
   return (
     <div
       data-testid="view-empty"
-      style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, height: '100%', textAlign: 'center', padding: 16 }}
+      style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, height: '100%', textAlign: 'center', padding: 8 }}
     >
-      <span style={{ color: C.dim }}><Icon d={ICON[icon]} size={36} /></span>
-      <div style={{ fontFamily: SANS, fontSize: 18, color: C.text }}>{title}</div>
-      <div style={{ fontFamily: MONO, fontSize: 12, color: C.muted, maxWidth: 300, lineHeight: 1.5 }}>{hint}</div>
+      <span style={{ color: C.dim }}><Icon d={ICON[icon]} size={26} /></span>
+      <div style={{ fontFamily: SANS, fontSize: 15, color: C.text }}>{title}</div>
+      <div style={{ fontFamily: MONO, fontSize: 11, color: C.muted, maxWidth: 230, lineHeight: 1.45 }}>{hint}</div>
     </div>
   )
 }
@@ -80,7 +80,7 @@ export function readMedia(state: unknown): MediaInfo | null {
 
 export function MediaPanel({ media }: { media: MediaInfo | null }) {
   if (!media) {
-    return <EmptyView icon="music" title="Nothing playing" hint="Track info appears here when your phone is playing music." />
+    return <EmptyView icon="music" title="Nothing playing" hint="Track info appears here when your phone plays music." />
   }
   const pct =
     media.durationSec && media.positionSec !== undefined
@@ -88,18 +88,18 @@ export function MediaPanel({ media }: { media: MediaInfo | null }) {
       : 0
 
   return (
-    <div data-testid="media-panel" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, height: '100%', justifyContent: 'center' }}>
+    <div data-testid="media-panel" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7, height: '100%', justifyContent: 'center' }}>
       <div
         style={{
           position: 'relative',
-          width: 132,
-          height: 132,
-          borderRadius: 16,
+          width: 92,
+          height: 92,
+          borderRadius: 12,
           overflow: 'hidden',
           flexShrink: 0,
           background: `linear-gradient(145deg, ${C.surfaceEdge}, ${C.surface})`,
           border: `1px solid ${C.surfaceEdge}`,
-          boxShadow: '0 12px 30px rgba(0,0,0,0.55)',
+          boxShadow: '0 8px 20px rgba(0,0,0,0.55)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -109,29 +109,29 @@ export function MediaPanel({ media }: { media: MediaInfo | null }) {
         {media.artworkUrl ? (
           <img src={media.artworkUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
         ) : (
-          <Icon d={ICON.wave} size={44} />
+          <Icon d={ICON.wave} size={32} />
         )}
         {media.playing === false && (
-          <span style={{ ...caps, position: 'absolute', bottom: 8, left: 8, padding: '2px 6px', borderRadius: 6, background: 'rgba(0,0,0,0.7)', color: '#f5f5f7', fontSize: 10 }}>
+          <span style={{ ...caps, position: 'absolute', bottom: 5, left: 5, padding: '1px 5px', borderRadius: 5, background: 'rgba(0,0,0,0.7)', color: '#f5f5f7', fontSize: 8 }}>
             Paused
           </span>
         )}
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', maxWidth: 260 }}>
-        <span style={{ fontFamily: MONO, fontSize: 12, color: C.text, fontVariantNumeric: 'tabular-nums' }}>{fmtTime(media.positionSec)}</span>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', maxWidth: 230 }}>
+        <span style={{ fontFamily: MONO, fontSize: 10, color: C.text, fontVariantNumeric: 'tabular-nums' }}>{fmtTime(media.positionSec)}</span>
         <span style={{ position: 'relative', flex: 1, height: 3, borderRadius: 2, background: C.track }}>
           <span style={{ position: 'absolute', inset: 0, width: `${pct * 100}%`, borderRadius: 2, background: C.text }} />
         </span>
-        <span style={{ fontFamily: MONO, fontSize: 12, color: C.muted, fontVariantNumeric: 'tabular-nums' }}>{fmtTime(media.durationSec)}</span>
+        <span style={{ fontFamily: MONO, fontSize: 10, color: C.muted, fontVariantNumeric: 'tabular-nums' }}>{fmtTime(media.durationSec)}</span>
       </div>
 
       <div style={{ textAlign: 'center', width: '100%', minWidth: 0 }}>
-        <div data-testid="media-title" style={{ fontFamily: MONO, fontSize: 17, color: C.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        <div data-testid="media-title" style={{ fontFamily: MONO, fontSize: 14, color: C.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
           {media.title}
         </div>
         {media.artist && (
-          <div data-testid="media-artist" style={{ marginTop: 4, fontFamily: MONO, fontSize: 13, color: C.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <div data-testid="media-artist" style={{ marginTop: 2, fontFamily: MONO, fontSize: 11, color: C.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {media.artist}
           </div>
         )}
@@ -150,35 +150,66 @@ const STATUS_CHIP: Record<string, { text: string; colour: string }> = {
   FAULT: { text: 'FAULT', colour: STATUS.crit },
 }
 
-function Tile({ label, value, unit, chip, testId }: { label: string; value: ReactNode; unit?: string; chip?: { text: string; colour: string }; testId: string }) {
+type Chip = { text: string; colour: string }
+
+/** One line of the car-info list: LABEL · [bar] · value unit · ● CHIP */
+function InfoRow({
+  label, value, unit, chip, bar, testId, last,
+}: {
+  label: string
+  value: ReactNode
+  unit?: string
+  chip?: Chip
+  /** Optional slim gauge: 0–1 fill and its colour */
+  bar?: { fraction: number; colour: string } | null
+  testId: string
+  last?: boolean
+}) {
   return (
     <div
       data-testid={testId}
       style={{
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'space-between',
-        gap: 6,
-        minWidth: 0,
-        padding: '10px 12px',
-        borderRadius: 14,
-        background: C.surface,
-        border: `1px solid ${C.surfaceEdge}`,
+        display: 'grid',
+        gridTemplateColumns: '52px minmax(0, 1fr) auto 36px',
+        alignItems: 'center',
+        columnGap: 6,
+        lineHeight: 1,
+        minHeight: 0,
+        padding: '0 2px',
+        borderBottom: last ? 'none' : `1px solid ${C.surfaceEdge}`,
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-        <span style={{ ...caps, fontSize: 10 }}>{label}</span>
-        {chip && (
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontFamily: MONO, fontSize: 9, fontWeight: 700, letterSpacing: '0.08em', color: chip.colour }}>
-            <span aria-hidden="true" style={{ width: 5, height: 5, borderRadius: '50%', background: chip.colour }} />
-            {chip.text}
+      <span style={{ ...caps, fontSize: 8, letterSpacing: '0.08em', lineHeight: 1, whiteSpace: 'nowrap' }}>{label}</span>
+
+      {bar !== undefined ? (
+        <>
+          {/* Slim gauge */}
+          <span style={{ position: 'relative', height: 2, borderRadius: 1, background: C.track, overflow: 'hidden' }}>
+            {bar && (
+              <span style={{
+                position: 'absolute', inset: 0,
+                width: `${Math.max(0, Math.min(1, bar.fraction)) * 100}%`,
+                borderRadius: 1, background: bar.colour,
+                transition: 'width 0.2s linear, background 0.2s linear',
+              }} />
+            )}
           </span>
-        )}
-      </div>
-      <div style={{ fontFamily: SANS, fontSize: 22, fontWeight: 400, color: C.text, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-        {value}
-        {unit && <span style={{ fontFamily: MONO, fontSize: 12, color: C.muted }}> {unit}</span>}
-      </div>
+          <span style={{ fontFamily: SANS, fontSize: 12, color: C.text, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', textAlign: 'right' }}>
+            {value}
+            {unit && <span style={{ fontFamily: MONO, fontSize: 8, color: C.muted }}> {unit}</span>}
+          </span>
+        </>
+      ) : (
+        <span style={{ gridColumn: '2 / 4', fontFamily: SANS, fontSize: 12, color: C.text, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', textAlign: 'right', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          {value}
+          {unit && <span style={{ fontFamily: MONO, fontSize: 8, color: C.muted }}> {unit}</span>}
+        </span>
+      )}
+
+      <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end', gap: 3, fontFamily: MONO, fontSize: 7, fontWeight: 700, letterSpacing: '0.04em', color: chip?.colour, whiteSpace: 'nowrap' }}>
+        {chip && <span aria-hidden="true" style={{ width: 4, height: 4, borderRadius: '50%', background: chip.colour, flexShrink: 0 }} />}
+        {chip?.text}
+      </span>
     </div>
   )
 }
@@ -195,8 +226,10 @@ export function VehicleInfoPanel({ signals, bleConnected, warningCount }: Vehicl
   const read = (key: string, digits: number) => {
     const s = signals[key]
     const bad = !s || s.st === 'STALE' || s.st === 'FAULT' || s.v === null || s.v === undefined
+    const v = bad ? null : (s.v as number)
     return {
-      value: bad ? '--' : (s.v as number).toFixed(digits),
+      v,
+      value: v === null ? '--' : v.toFixed(digits),
       chip: STATUS_CHIP[s?.st ?? 'STALE'] ?? { text: s?.st ?? '', colour: '#8e8e93' },
     }
   }
@@ -208,27 +241,57 @@ export function VehicleInfoPanel({ signals, bleConnected, warningCount }: Vehicl
     return st === 'LIVE' || st === 'SIMULATED' || st === 'DEMO'
   }).length
 
+  // Same thresholds as the bottom-bar gauges
+  const tempBar = temp.v === null ? null : {
+    fraction: (temp.v - 60) / (130 - 60),
+    colour: temp.v >= 115 ? STATUS.crit : temp.v >= 105 ? STATUS.warn : '#64d2ff',
+  }
+  const battBar = batt.v === null ? null : {
+    fraction: (batt.v - 9) / (16 - 9),
+    colour: batt.v < 11.0 || batt.v > 15.2 ? STATUS.crit : batt.v < 11.8 || batt.v > 14.8 ? STATUS.warn : '#0a84ff',
+  }
+  const fuelBar = fuel.v === null ? null : {
+    fraction: fuel.v / 100,
+    colour: fuel.v <= 5 ? STATUS.crit : fuel.v <= 15 ? STATUS.warn : C.text,
+  }
+
   return (
     <div
       data-testid="vehicle-info-panel"
-      style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gridAutoRows: '1fr', gap: 8, height: '100%' }}
+      style={{
+        display: 'grid',
+        gridTemplateRows: 'repeat(6, minmax(0, 1fr))',
+        height: '100%',
+        padding: '0 8px',
+        boxSizing: 'border-box',
+        borderRadius: 10,
+        background: C.surface,
+        border: `1px solid ${C.surfaceEdge}`,
+      }}
     >
-      <Tile testId="info-engine-temp" label="Engine" value={temp.value} unit="°C" chip={temp.chip} />
-      <Tile testId="info-battery" label="Battery" value={batt.value} unit="V" chip={batt.chip} />
-      <Tile testId="info-fuel" label="Fuel" value={fuel.value} unit="%" chip={fuel.chip} />
-      <Tile
+      <InfoRow testId="info-engine-temp" label="Engine" value={temp.value} unit="°C" chip={temp.chip} bar={tempBar} />
+      <InfoRow testId="info-battery" label="Battery" value={batt.value} unit="V" chip={batt.chip} bar={battBar} />
+      <InfoRow testId="info-fuel" label="Fuel" value={fuel.value} unit="%" chip={fuel.chip} bar={fuelBar} />
+      <InfoRow
         testId="info-phone"
         label="Phone"
         value={bleConnected ? 'Linked' : 'Not linked'}
         chip={bleConnected ? { text: 'BLE', colour: STATUS.ble } : { text: 'OFF', colour: '#8e8e93' }}
       />
-      <Tile
+      <InfoRow
         testId="info-warnings"
         label="Warnings"
-        value={warningCount === 0 ? 'All clear' : warningCount}
-        chip={warningCount === 0 ? { text: 'OK', colour: STATUS.ok } : { text: 'ACTIVE', colour: STATUS.warn }}
+        value={warningCount === 0 ? 'All clear' : `${warningCount} active`}
+        chip={warningCount === 0 ? { text: 'OK', colour: STATUS.ok } : { text: 'CHECK', colour: STATUS.warn }}
       />
-      <Tile testId="info-feed" label="Sensors" value={`${live}/${FEED_KEYS.length}`} unit="live" />
+      <InfoRow
+        testId="info-feed"
+        label="Sensors"
+        value={`${live}/${FEED_KEYS.length}`}
+        unit="live"
+        chip={live === FEED_KEYS.length ? { text: 'OK', colour: STATUS.ok } : { text: 'PART', colour: STATUS.warn }}
+        last
+      />
     </div>
   )
 }
@@ -281,25 +344,25 @@ export function useFuelEfficiency(fuelPct: number | null, tripDistanceKm: number
 export function EfficiencyPanel({ eff, avgSpeedKmh }: { eff: FuelEfficiency; avgSpeedKmh: number }) {
   const stat = (label: string, value: string, unit: string, testId: string) => (
     <div data-testid={testId} style={{ textAlign: 'center', minWidth: 0 }}>
-      <div style={{ ...caps, fontSize: 10 }}>{label}</div>
-      <div style={{ marginTop: 4, fontFamily: SANS, fontSize: 20, color: C.text, fontVariantNumeric: 'tabular-nums' }}>
-        {value}<span style={{ fontFamily: MONO, fontSize: 11, color: C.muted }}> {unit}</span>
+      <div style={{ ...caps, fontSize: 9, letterSpacing: '0.08em' }}>{label}</div>
+      <div style={{ marginTop: 2, fontFamily: SANS, fontSize: 16, color: C.text, fontVariantNumeric: 'tabular-nums' }}>
+        {value}<span style={{ fontFamily: MONO, fontSize: 9, color: C.muted }}> {unit}</span>
       </div>
     </div>
   )
 
   return (
-    <div data-testid="efficiency-panel" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, height: '100%' }}>
+    <div data-testid="efficiency-panel" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, height: '100%' }}>
       <div style={{ textAlign: 'center' }}>
         <div style={caps}>Trip average</div>
-        <div data-testid="eff-l100" style={{ fontFamily: SANS, fontSize: 56, fontWeight: 300, lineHeight: 1.05, letterSpacing: '-0.02em', color: eff.ready ? STATUS.ok : C.muted, fontVariantNumeric: 'tabular-nums' }}>
+        <div data-testid="eff-l100" style={{ fontFamily: SANS, fontSize: 42, fontWeight: 300, lineHeight: 1.05, letterSpacing: '-0.02em', color: eff.ready ? STATUS.ok : C.muted, fontVariantNumeric: 'tabular-nums' }}>
           {eff.lPer100 !== null ? eff.lPer100.toFixed(1) : '--'}
         </div>
-        <div style={{ fontFamily: MONO, fontSize: 12, color: C.muted }}>
-          {eff.ready ? `L/100 km · ${eff.kmPerL!.toFixed(1)} km/L` : `Measuring — needs ${MIN_KM} km and a fuel-level drop`}
+        <div style={{ fontFamily: MONO, fontSize: 10, color: C.muted }}>
+          {eff.ready ? `L/100 km · ${eff.kmPerL!.toFixed(1)} km/L` : `Measuring… drive ${MIN_KM} km+`}
         </div>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8, width: '100%', paddingTop: 12, borderTop: `1px solid ${C.surfaceEdge}` }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 4, width: '100%', paddingTop: 8, borderTop: `1px solid ${C.surfaceEdge}` }}>
         {stat('Fuel used', eff.usedL.toFixed(1), 'L', 'eff-used')}
         {stat('Est. range', eff.rangeKm !== null ? eff.rangeKm.toFixed(0) : '--', 'km', 'eff-range')}
         {stat('Avg speed', avgSpeedKmh.toFixed(0), 'km/h', 'eff-avg')}

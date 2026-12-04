@@ -1,6 +1,10 @@
 /**
  * TripPanel — distance, duration, avg speed, max speed.
+ * Laid out as the cluster's bottom stat row (label over value, thin dividers).
  */
+
+import type { CSSProperties } from 'react'
+import { C, MONO, SANS } from './clusterTheme'
 
 export interface TripData {
   distanceKm: number
@@ -21,42 +25,71 @@ function formatDuration(sec: number) {
   return `${m}:${String(s).padStart(2, '0')}`
 }
 
+const cell = (first: boolean): CSSProperties => ({
+  textAlign: 'center',
+  padding: '0 4px',
+  minWidth: 0,
+  borderLeft: first ? 'none' : `1px solid ${C.surfaceEdge}`,
+})
+
+const labelStyle: CSSProperties = {
+  fontFamily: MONO,
+  fontSize: 9,
+  letterSpacing: '0.1em',
+  color: C.muted,
+  whiteSpace: 'nowrap',
+}
+
+const valueStyle: CSSProperties = {
+  marginTop: 4,
+  fontFamily: SANS,
+  fontSize: 16,
+  fontWeight: 400,
+  color: C.text,
+  fontVariantNumeric: 'tabular-nums',
+  whiteSpace: 'nowrap',
+}
+
+const unitStyle: CSSProperties = {
+  fontFamily: MONO,
+  fontSize: 10,
+  color: C.muted,
+}
+
 export function TripPanel({ trip }: Props) {
   return (
     <div
       data-testid="trip-panel"
       style={{
         display: 'grid',
-        gridTemplateColumns: '1fr 1fr',
-        gap: 8,
-        background: '#0f172a',
-        border: '1px solid #334155',
-        borderRadius: 8,
-        padding: 12,
+        gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+        alignItems: 'center',
+        flex: 1,
+        minWidth: 0,
       }}
     >
-      <div>
-        <div style={{ fontSize: 10, color: '#64748b' }}>DISTANCE</div>
-        <div data-testid="trip-distance" style={{ color: '#f1f5f9' }}>
-          {trip.distanceKm.toFixed(2)} km
+      <div style={cell(true)}>
+        <div style={labelStyle}>DISTANCE</div>
+        <div data-testid="trip-distance" style={valueStyle}>
+          {trip.distanceKm.toFixed(2)}<span style={unitStyle}> km</span>
         </div>
       </div>
-      <div>
-        <div style={{ fontSize: 10, color: '#64748b' }}>DURATION</div>
-        <div data-testid="trip-duration" style={{ color: '#f1f5f9' }}>
+      <div style={cell(false)}>
+        <div style={labelStyle}>DURATION</div>
+        <div data-testid="trip-duration" style={valueStyle}>
           {formatDuration(trip.durationSec)}
         </div>
       </div>
-      <div>
-        <div style={{ fontSize: 10, color: '#64748b' }}>AVG SPEED</div>
-        <div data-testid="trip-avg" style={{ color: '#f1f5f9' }}>
-          {trip.avgSpeedKmh.toFixed(0)} km/h
+      <div style={cell(false)}>
+        <div style={labelStyle}>AVG SPEED</div>
+        <div data-testid="trip-avg" style={valueStyle}>
+          {trip.avgSpeedKmh.toFixed(0)}<span style={unitStyle}> km/h</span>
         </div>
       </div>
-      <div>
-        <div style={{ fontSize: 10, color: '#64748b' }}>MAX SPEED</div>
-        <div data-testid="trip-max" style={{ color: '#f1f5f9' }}>
-          {trip.maxSpeedKmh.toFixed(0)} km/h
+      <div style={cell(false)}>
+        <div style={labelStyle}>MAX SPEED</div>
+        <div data-testid="trip-max" style={valueStyle}>
+          {trip.maxSpeedKmh.toFixed(0)}<span style={unitStyle}> km/h</span>
         </div>
       </div>
     </div>

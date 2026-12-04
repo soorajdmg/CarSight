@@ -103,14 +103,14 @@ export function TelltaleBar({ signals, warnings }: Props) {
             display: 'inline-flex',
             color: s.on ? s.colour : C.dim,
             opacity: s.on ? 1 : 0.7,
-            filter: s.on ? `drop-shadow(0 0 6px ${s.colour})` : 'none',
+            filter: s.on ? `drop-shadow(0 0 4px ${s.colour})` : 'none',
             transition: 'color 0.15s, filter 0.15s',
           }}
         >
           <svg
             viewBox="0 0 24 24"
-            width={26}
-            height={26}
+            width={20}
+            height={20}
             fill="none"
             stroke="currentColor"
             strokeWidth={1.7}
@@ -128,7 +128,7 @@ export function TelltaleBar({ signals, warnings }: Props) {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-evenly',
-    gap: 6,
+    gap: 2,
     minWidth: 0,
     overflow: 'hidden',
   } as const
@@ -140,9 +140,9 @@ export function TelltaleBar({ signals, warnings }: Props) {
         position: 'absolute',
         inset: 0,
         display: 'grid',
-        gridTemplateColumns: 'minmax(0, 1fr) 176px minmax(0, 1fr)',
+        gridTemplateColumns: 'minmax(0, 1fr) 124px minmax(0, 1fr)',
         alignItems: 'center',
-        padding: '0 64px 0 104px', // clear of the BLE label (left) and theme button (right)
+        padding: '0 42px 0 76px', // clear of the BLE label (left) and theme button (right)
         pointerEvents: 'none',
       }}
     >

@@ -29,8 +29,8 @@ export function TurnIndicator({ side, on }: Props) {
         display: 'inline-flex',
         alignItems: 'center',
         justifyContent: 'center',
-        width: 56,
-        height: 56,
+        width: 36,
+        height: 36,
         flexShrink: 0,
         borderRadius: '50%',
         background: on
@@ -38,15 +38,15 @@ export function TurnIndicator({ side, on }: Props) {
           : `radial-gradient(circle at 50% 35%, ${C.surfaceEdge}, ${C.surface})`,
         border: `1px solid ${on ? 'rgba(48,209,88,0.5)' : C.shellEdge}`,
         boxShadow: on
-          ? '0 0 22px rgba(48,209,88,0.35), inset 0 0 10px rgba(48,209,88,0.18)'
+          ? '0 0 14px rgba(48,209,88,0.35), inset 0 0 8px rgba(48,209,88,0.18)'
           : 'inset 0 1px 0 rgba(255,255,255,0.05), 0 2px 8px rgba(0,0,0,0.4)',
       }}
     >
       {on && <style>{BLINK_CSS}</style>}
       <svg
         viewBox="0 0 24 24"
-        width={26}
-        height={26}
+        width={18}
+        height={18}
         aria-hidden="true"
         className={on ? 'cs-blink' : undefined}
         style={{

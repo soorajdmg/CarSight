@@ -41,7 +41,7 @@ export function NavigationPanel({ nav }: Props) {
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        gap: 14,
+        gap: 8,
         height: '100%',
         minWidth: 0,
         textAlign: 'center',
@@ -54,17 +54,17 @@ export function NavigationPanel({ nav }: Props) {
           display: 'inline-flex',
           alignItems: 'center',
           justifyContent: 'center',
-          width: 96,
-          height: 96,
+          width: 64,
+          height: 64,
           flexShrink: 0,
-          borderRadius: 28,
-          fontSize: 52,
+          borderRadius: 20,
+          fontSize: 36,
           fontWeight: 700,
           lineHeight: 1,
           color: GREEN,
           background: 'radial-gradient(circle at 50% 35%, rgba(48,209,88,0.2), rgba(48,209,88,0.04) 75%)',
           border: '1px solid rgba(48,209,88,0.45)',
-          boxShadow: '0 0 28px rgba(48,209,88,0.3), inset 0 0 14px rgba(48,209,88,0.16)',
+          boxShadow: '0 0 18px rgba(48,209,88,0.3), inset 0 0 10px rgba(48,209,88,0.16)',
           textShadow: '0 0 12px rgba(48,209,88,0.8)',
         }}
       >
@@ -75,7 +75,7 @@ export function NavigationPanel({ nav }: Props) {
           data-testid="nav-distance"
           style={{
             fontFamily: SANS,
-            fontSize: 44,
+            fontSize: 32,
             fontWeight: 300,
             letterSpacing: '-0.02em',
             lineHeight: 1.05,
@@ -88,9 +88,9 @@ export function NavigationPanel({ nav }: Props) {
         <div
           data-testid="nav-street"
           style={{
-            marginTop: 6,
+            marginTop: 4,
             fontFamily: MONO,
-            fontSize: 14,
+            fontSize: 12,
             color: C.muted,
             whiteSpace: 'nowrap',
             overflow: 'hidden',

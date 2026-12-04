@@ -7,25 +7,29 @@ import { C, MONO } from './clusterTheme'
 
 export type ClusterView = 'car' | 'nav' | 'efficiency' | 'music'
 
-const VIEWS: { id: ClusterView; label: string; icon: ReactNode }[] = [
+const VIEWS: { id: ClusterView; label: string; name: string; icon: ReactNode }[] = [
   {
     id: 'car',
     label: 'Car',
+    name: 'Car info',
     icon: <path d="M4 16.5v-4.3l2.1-5.4h11.8l2.1 5.4v4.3zM4 12.2h16M6.5 16.5v2M17.5 16.5v2M7 14.4h1.5M15.5 14.4H17" />,
   },
   {
     id: 'nav',
     label: 'Nav',
+    name: 'Navigation',
     icon: <path d="M20.5 3.5L3.5 10.8l7.2 2.3 2.4 7.4z" fill="currentColor" />,
   },
   {
     id: 'efficiency',
-    label: 'Efficiency',
+    label: 'Eco',
+    name: 'Fuel efficiency',
     icon: <path d="M5 19.5c0-8.6 5.3-13.8 14.5-14.5 0 9.3-5.3 14.5-14 14.5zM5 19.5l7.4-7.4" />,
   },
   {
     id: 'music',
     label: 'Music',
+    name: 'Music',
     icon: <path d="M3.5 10.5v3M7 7.5v9M10.5 4.5v15M14 8v8M17.5 6v12M21 10.5v3" />,
   },
 ]
@@ -55,8 +59,8 @@ export function ViewSwitcher({ value, onChange }: Props) {
       style={{
         display: 'inline-flex',
         alignItems: 'center',
-        gap: 2,
-        padding: 4,
+        gap: 0,
+        padding: 3,
         borderRadius: 999,
         background: C.surface,
         border: `1px solid ${C.surfaceEdge}`,
@@ -72,7 +76,7 @@ export function ViewSwitcher({ value, onChange }: Props) {
             role="tab"
             aria-selected={selected}
             aria-controls="cluster-view"
-            aria-label={v.label}
+            aria-label={v.name}
             tabIndex={selected ? 0 : -1}
             data-testid={`view-tab-${v.id}`}
             data-view={v.id}
@@ -81,15 +85,15 @@ export function ViewSwitcher({ value, onChange }: Props) {
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: 8,
-              height: 44,
-              minWidth: 48,
-              padding: selected ? '0 16px 0 12px' : '0 10px',
+              gap: 5,
+              height: 36,
+              minWidth: 38,
+              padding: selected ? '0 11px 0 9px' : '0 8px',
               border: 'none',
               borderRadius: 999,
               cursor: 'pointer',
               fontFamily: MONO,
-              fontSize: 14,
+              fontSize: 12,
               fontWeight: 600,
               color: selected ? C.face : C.muted,
               background: selected ? C.text : 'transparent',
@@ -99,8 +103,8 @@ export function ViewSwitcher({ value, onChange }: Props) {
           >
             <svg
               viewBox="0 0 24 24"
-              width={22}
-              height={22}
+              width={18}
+              height={18}
               fill="none"
               stroke="currentColor"
               strokeWidth={1.8}
