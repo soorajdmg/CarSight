@@ -3,81 +3,91 @@
  * cluster, five each side of the clock. Lamps are indicators, not controls.
  *
  * Laid over the StatusBar (pointer-events: none), so StatusBar keeps its
- * props and test ids and its theme button stays clickable.
+ * props and test ids. The clock sits exactly between the two trays, and the
+ * right tray leaves a slot at its outer end for StatusBar's BLE light.
  */
 
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import type { ActiveWarning, SignalEntry } from '../hooks/useVehicleSocket'
 import { C, MONO } from './clusterTheme'
 import { TELLTALES, resolveTelltale, type TelltaleIcon } from './clusterSignals'
+import { BLE_SLOT_PX } from './StatusBar'
+
+// Icons: 24×24, bold strokes (2px) and solid fills so they read at 22 px.
+const F = { fill: 'currentColor', stroke: 'none' } as const
+const TXT = { fill: 'currentColor', stroke: 'none', fontWeight: 800, textAnchor: 'middle' as const, style: { fontFamily: MONO } }
 
 const ICONS: Record<TelltaleIcon, ReactNode> = {
   steering: (
     <>
-      <circle cx={10} cy={12} r={7} />
-      <circle cx={10} cy={12} r={2} />
-      <path d="M3.3 10.6h4.8M12 10.6h4.7M10 14v4.8M21.2 7v6.2" />
-      <circle cx={21.2} cy={17} r={0.9} fill="currentColor" stroke="none" />
+      <circle cx={10} cy={12} r={7.4} />
+      <circle cx={10} cy={12} r={2.3} {...F} />
+      <path d="M2.9 11h4.8M12.3 11h4.8M10 14.3v5" strokeWidth={2.2} />
+      <path d="M21 6.2v7" strokeWidth={2.5} />
+      <circle cx={21} cy={17.4} r={1.35} {...F} />
     </>
   ),
   airbag: (
     <>
-      <circle cx={7} cy={4.8} r={2.1} />
-      <path d="M6 9v6.2h4.6l2.2 5.8M4 20.5l2-5.3" />
-      <circle cx={17.2} cy={9.6} r={4.3} />
+      <circle cx={6.6} cy={4.4} r={2.4} {...F} />
+      <path d="M4.3 8.4h3.8l1.2 5.9h4.4l2.1 6.7h-2.7l-1.6-4.5H7.3z" {...F} />
+      <circle cx={17.6} cy={8.6} r={4.6} {...F} />
     </>
   ),
   abs: (
     <>
-      <circle cx={12} cy={12} r={7.4} />
-      <path d="M3.2 6.6a10.5 10.5 0 0 0 0 10.8M20.8 6.6a10.5 10.5 0 0 1 0 10.8" />
-      <text x={12} y={14.3} textAnchor="middle" fontSize={6.2} fontWeight={700} fill="currentColor" stroke="none" style={{ fontFamily: MONO }}>ABS</text>
+      <circle cx={12} cy={12} r={7.6} strokeWidth={1.9} />
+      <path d="M3.1 6.3a11 11 0 0 0 0 11.4M20.9 6.3a11 11 0 0 1 0 11.4" strokeWidth={1.9} />
+      <text x={12} y={14.7} fontSize={7.4} {...TXT}>ABS</text>
     </>
   ),
   tpms: (
     <>
-      <path d="M6.2 4.5c-2.6 3.6-2.6 9.7 0 13.3h11.6c2.6-3.6 2.6-9.7 0-13.3" />
-      <path d="M12 8v4.8M4.5 21h2.2M8.8 21h2.2M13 21h2.2M17.3 21h2.2" />
-      <circle cx={12} cy={15.4} r={0.9} fill="currentColor" stroke="none" />
+      <path d="M6.4 3.8C3.6 7.5 3.6 13.6 6.4 17.4h11.2c2.8-3.8 2.8-9.9 0-13.6" />
+      <path d="M12 7.4v5" strokeWidth={2.5} />
+      <circle cx={12} cy={15.2} r={1.35} {...F} />
+      <path d="M4.6 21h2.8M10.6 21h2.8M16.6 21h2.8" />
     </>
   ),
   'parking-brake': (
     <>
-      <circle cx={12} cy={12} r={7.4} />
-      <path d="M3.2 6.6a10.5 10.5 0 0 0 0 10.8M20.8 6.6a10.5 10.5 0 0 1 0 10.8" />
-      <text x={12} y={15.2} textAnchor="middle" fontSize={9} fontWeight={700} fill="currentColor" stroke="none" style={{ fontFamily: MONO }}>P</text>
+      <circle cx={12} cy={12} r={7.6} strokeWidth={1.9} />
+      <path d="M3.1 6.3a11 11 0 0 0 0 11.4M20.9 6.3a11 11 0 0 1 0 11.4" strokeWidth={1.9} />
+      <text x={12.2} y={15.6} fontSize={10.5} {...TXT}>P</text>
     </>
   ),
   seatbelt: (
     <>
-      <circle cx={12} cy={4.6} r={2.1} />
-      <path d="M7.6 21v-7a4.4 4.4 0 0 1 8.8 0v7M8.2 11l8.2 8.6" />
+      <circle cx={12} cy={4.2} r={2.5} {...F} />
+      <path d="M6.8 21.2v-7.6a5.2 5.2 0 0 1 10.4 0v7.6" />
+      <path d="M7.8 10.3l9 9.2" strokeWidth={2.3} />
     </>
   ),
   'auto-headlights': (
     <>
-      <path d="M12.8 5.6c4.7 0 8.2 2.9 8.2 6.4s-3.5 6.4-8.2 6.4z" />
-      <path d="M3 8.2h6.4M3 12h6.4M3 15.8h6.4" />
-      <text x={16.6} y={14.6} textAnchor="middle" fontSize={7.2} fontWeight={700} fill="currentColor" stroke="none" style={{ fontFamily: MONO }}>A</text>
+      <path d="M12.4 4.8c5 0 8.6 3.2 8.6 7.2s-3.6 7.2-8.6 7.2z" />
+      <path d="M2.5 8h6M2.5 12h6M2.5 16h6" />
+      <text x={16.3} y={14.9} fontSize={7.6} {...TXT}>A</text>
     </>
   ),
   'auto-start-stop': (
     <>
-      <path d="M19.2 12a7.2 7.2 0 1 1-2.1-5.1" />
-      <path d="M17.6 3.4v3.9h-3.9" />
-      <text x={12} y={15} textAnchor="middle" fontSize={8} fontWeight={700} fill="currentColor" stroke="none" style={{ fontFamily: MONO }}>A</text>
+      <path d="M19.6 12a7.6 7.6 0 1 1-2.3-5.4" />
+      <path d="M20.4 3v5.6h-5.6z" {...F} />
+      <text x={12} y={15.1} fontSize={8.6} {...TXT}>A</text>
     </>
   ),
   'lane-assist': (
     <>
-      <path d="M3.5 21L8.5 3M20.5 21L15.5 3" />
-      <path d="M8.8 18.4v-3.6l1.4-3.2h3.6l1.4 3.2v3.6zM8.8 15h6.4" />
+      <path d="M3.4 21.5L8 2.5M20.6 21.5L16 2.5" />
+      <path d="M8.5 19.2v-4.3l1.7-3.8h3.6l1.7 3.8v4.3z" {...F} />
     </>
   ),
   traction: (
     <>
-      <path d="M5 12.2V9.4l2-4.2h10l2 4.2v2.8zM5 9.6h14M7 12.2v1.9M17 12.2v1.9" />
-      <path d="M5.5 17.4c1.4-1.4 1.6 1.4 3 0s1.6 1.4 3 0M12.5 21c1.4-1.4 1.6 1.4 3 0s1.6 1.4 3 0" />
+      <path d="M4.4 13.4V9.8l2.3-4.8h10.6l2.3 4.8v3.6z" {...F} />
+      <path d="M6.6 13.4v2.2M17.4 13.4v2.2" strokeWidth={2.4} />
+      <path d="M4.2 19c1.5-1.6 1.8 1.6 3.3 0s1.8 1.6 3.3 0M13.2 21.8c1.5-1.6 1.8 1.6 3.3 0s1.8 1.6 3.3 0" strokeWidth={1.8} />
     </>
   ),
 }
@@ -101,19 +111,19 @@ export function TelltaleBar({ signals, warnings }: Props) {
           title={t.label}
           style={{
             display: 'inline-flex',
-            color: s.on ? s.colour : C.dim,
-            opacity: s.on ? 1 : 0.7,
-            filter: s.on ? `drop-shadow(0 0 4px ${s.colour})` : 'none',
-            transition: 'color 0.15s, filter 0.15s',
+            color: s.on ? s.colour : C.muted,
+            opacity: s.on ? 1 : 0.42,
+            filter: s.on ? `drop-shadow(0 0 5px ${s.colour}aa)` : 'none',
+            transition: 'color 0.15s, opacity 0.15s, filter 0.15s',
           }}
         >
           <svg
             viewBox="0 0 24 24"
-            width={20}
-            height={20}
+            width={22}
+            height={22}
             fill="none"
             stroke="currentColor"
-            strokeWidth={1.7}
+            strokeWidth={2}
             strokeLinecap="round"
             strokeLinejoin="round"
             aria-hidden="true"
@@ -124,14 +134,24 @@ export function TelltaleBar({ signals, warnings }: Props) {
       )
     })
 
-  const group = {
+  // Two equal-width trays fill each side of the clock; lamps are spaced evenly.
+  // The right tray keeps a slot at its outer end for the BLE light (drawn by StatusBar).
+  const tray = (side: 'left' | 'right'): CSSProperties => ({
+    position: 'relative',
+    margin: side === 'left' ? '0 10px 0 0' : '0 0 0 10px',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-evenly',
-    gap: 2,
+    height: 30,
+    padding: side === 'left' ? '0 6px' : `0 ${BLE_SLOT_PX}px 0 6px`,
+    boxSizing: 'border-box',
+    borderRadius: 999,
+    background: C.surface,
+    border: `1px solid ${C.surfaceEdge}`,
+    boxShadow: 'inset 0 1px 2px rgba(0,0,0,0.45)',
     minWidth: 0,
     overflow: 'hidden',
-  } as const
+  })
 
   return (
     <div
@@ -140,15 +160,22 @@ export function TelltaleBar({ signals, warnings }: Props) {
         position: 'absolute',
         inset: 0,
         display: 'grid',
-        gridTemplateColumns: 'minmax(0, 1fr) 124px minmax(0, 1fr)',
+        // Centre column matches the clock pill; side columns are equal, so the clock stays dead centre
+        gridTemplateColumns: 'minmax(0, 1fr) 112px minmax(0, 1fr)',
         alignItems: 'center',
-        padding: '0 42px 0 76px', // clear of the BLE label (left) and theme button (right)
         pointerEvents: 'none',
       }}
     >
-      <div style={group}>{render('left')}</div>
+      <div style={tray('left')}>{render('left')}</div>
       <div />
-      <div style={group}>{render('right')}</div>
+      <div style={tray('right')}>
+        {render('right')}
+        {/* Divider before the BLE slot */}
+        <span
+          aria-hidden="true"
+          style={{ position: 'absolute', right: BLE_SLOT_PX, top: 7, bottom: 7, width: 1, background: C.surfaceEdge }}
+        />
+      </div>
     </div>
   )
 }
