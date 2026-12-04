@@ -32,6 +32,7 @@ _TIMEOUT_MAP: dict[str, str] = {
     "rpm":         "sim_freshness_ms",
     "engine_temp": "sim_freshness_ms",
     "nav":         "nav_freshness_ms",
+    "media":       "nav_freshness_ms",  # phone-sourced; same 30 s window as nav
 }
 
 _DEFAULT_TIMEOUT_KEY = "sim_freshness_ms"

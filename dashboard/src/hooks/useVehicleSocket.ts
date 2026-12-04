@@ -34,6 +34,16 @@ export interface NavInstruction {
   street: string
 }
 
+export interface MediaInfo {
+  title: string
+  artist?: string
+  album?: string
+  positionSec?: number
+  durationSec?: number
+  playing?: boolean
+  artworkUrl?: string | null
+}
+
 export interface VehicleState {
   type: 'state'
   seq: number
@@ -41,6 +51,7 @@ export interface VehicleState {
   signals: Record<string, SignalEntry>
   warnings: ActiveWarning[]
   nav: NavInstruction | null
+  media: MediaInfo | null
   ble: { connected: boolean }
   mode: string
 }

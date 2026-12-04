@@ -56,8 +56,8 @@ def build_state_message(
 
     signals: dict[str, Any] = {}
     for name, rec in snapshot.items():
-        if name == "nav":
-            continue  # nav has its own field
+        if name in ("nav", "media"):
+            continue  # nav and media have their own top-level fields
         age_ms = int((time.monotonic() - rec.timestamp) * 1000)
         signals[name] = {
             "v": rec.value,
@@ -78,6 +78,12 @@ def build_state_message(
         if isinstance(nav_rec.value, dict):
             nav = nav_rec.value  # type: ignore[assignment]
 
+    media_rec = snapshot.get("media")
+    media: dict[str, Any] | None = None
+    if media_rec and media_rec.status not in ("STALE",):
+        if isinstance(media_rec.value, dict) and media_rec.value.get("title"):
+            media = media_rec.value  # type: ignore[assignment]
+
     return {
         "type": "state",
         "seq": _next_seq(),
@@ -85,6 +91,7 @@ def build_state_message(
         "signals": signals,
         "warnings": warnings_list,
         "nav": nav,
+        "media": media,
         "ble": {"connected": ble_connected},
         "mode": mode,
     }

@@ -30,7 +30,7 @@ const VIEWS: { id: ClusterView; label: string; name: string; icon: ReactNode }[]
     id: 'music',
     label: 'Music',
     name: 'Music',
-    icon: <path d="M3.5 10.5v3M7 7.5v9M10.5 4.5v15M14 8v8M17.5 6v12M21 10.5v3" />,
+    icon: <path d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" />,
   },
 ]
 

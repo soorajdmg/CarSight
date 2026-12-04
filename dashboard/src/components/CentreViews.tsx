@@ -8,7 +8,7 @@
 
 import { useRef } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
-import type { SignalEntry } from '../hooks/useVehicleSocket'
+import type { MediaInfo, SignalEntry } from '../hooks/useVehicleSocket'
 import { C, MONO, SANS, STATUS } from './clusterTheme'
 import { TANK_LITRES } from './clusterSignals'
 
@@ -59,16 +59,7 @@ function fmtTime(sec?: number) {
 
 // ── Music ───────────────────────────────────────────────────────────────────
 
-/** Now-playing info, expected at `state.media` (e.g. relayed from the phone over BLE). */
-export interface MediaInfo {
-  title: string
-  artist?: string
-  album?: string
-  positionSec?: number
-  durationSec?: number
-  playing?: boolean
-  artworkUrl?: string
-}
+export type { MediaInfo } from '../hooks/useVehicleSocket'
 
 /** Reads `state.media` if the backend sends it; null otherwise. */
 export function readMedia(state: unknown): MediaInfo | null {

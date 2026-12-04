@@ -28,6 +28,7 @@ from core.freshness_monitor import FreshnessMonitor
 from alerting.warning_manager import WarningManager
 from comms.ws_server import WsServer
 from sim.vehicle_model import VehicleModel
+from sim.phone_sim import PhoneSim
 from nav.nav_manager import NavManager
 
 logging.basicConfig(
@@ -94,6 +95,9 @@ async def main(sim_only: bool = False, no_ble: bool = False) -> None:
     # ── Simulation engine ────────────────────────────────────────────────────
     vehicle_model = VehicleModel(store, config)
 
+    # ── Phone data simulator (nav + music when BLE disconnected) ─────────────
+    phone_sim = PhoneSim(store, ble_state)
+
     # ── Freshness monitor ────────────────────────────────────────────────────
     freshness = FreshnessMonitor(store, config)
 
@@ -114,6 +118,7 @@ async def main(sim_only: bool = False, no_ble: bool = False) -> None:
     tasks = [
         asyncio.create_task(sensor_svc.run(),    name="sensor"),
         asyncio.create_task(vehicle_model.run(), name="sim"),
+        asyncio.create_task(phone_sim.run(),     name="phone_sim"),
         asyncio.create_task(freshness.run(),     name="freshness"),
         asyncio.create_task(ws_server.run(),     name="ws"),
     ]
