@@ -3,21 +3,23 @@ from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QWidget
 
+from definitions import SensID
+
 class GaugeWidget(QWidget):
     """A gauge card."""
 
     def __init__(
             self,
-            sensor_id: str,
+            sensor_id: SensID,
             name: str,
             unit: str,
             min_val: float = 0,
             max_val: float = 100,
-            start_angle: float = 0,
-            end_angle: float = 100,
+            start_angle: float = -135.0,
+            end_angle: float = 135.0,
             parent=None,
             major_step=20,
-            fonts=dict(),
+            dial_font="",
             minor_divisions=1
         ) -> None:
         super().__init__(parent)
@@ -30,7 +32,7 @@ class GaugeWidget(QWidget):
         self.start_angle = start_angle
         self.end_angle = end_angle
         
-        self.fonts = fonts
+        self.dial_font = dial_font
 
         self.major_step = min(max_val/2, major_step)
         self.minor_divisions = min(1, minor_divisions)
@@ -65,7 +67,7 @@ class GaugeWidget(QWidget):
         # 0 km/h at bottom-left (-135 deg from top / 225 deg math), sweeping clockwise 270 deg
         span = max(1e-6, self.max_val - self.min_val)
         ratio = max(0.0, min(1.0, (val - self.min_val) / span))
-        return -135.0 + ratio * 270.0
+        return self.start_angle + ratio * (self.end_angle - self.start_angle)
 
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
@@ -111,7 +113,7 @@ class GaugeWidget(QWidget):
                 label_r = radius * 0.62
                 lx = cx + math.cos(rad) * label_r
                 ly = cy + math.sin(rad) * label_r
-                font = QFont(self.fonts.get("orbitron"), int(max(5.0, size * 0.036)), QFont.Weight.Bold)
+                font = QFont(self.dial_font, int(max(5.0, size * 0.036)), QFont.Weight.Bold)
                 painter.setFont(font)
                 painter.setPen(QColor("#d1d5db"))
                 label_rect = QRectF(lx - size * 0.09, ly - size * 0.06, size * 0.18, size * 0.12)
@@ -144,14 +146,14 @@ class GaugeWidget(QWidget):
 
         # Digital readout & unit
         val_str = "ERR" if not self._ok else f"{self._current:.0f}"
-        val_font = QFont(self.fonts.get("orbitron"))
+        val_font = QFont(self.dial_font)
         val_font.setPointSizeF(max(11.0, size * 0.09))
         painter.setFont(val_font)
         painter.setPen(QColor("#f9fafb") if self._ok else QColor("#ef4444"))
         readout_rect = QRectF(cx - radius * 0.45, cy + radius * 0.25, radius * 0.90, radius * 0.32)
         painter.drawText(readout_rect, Qt.AlignmentFlag.AlignCenter, val_str)
 
-        unit_font = QFont(self.fonts.get("orbitron"))
+        unit_font = QFont(self.dial_font)
         unit_font.setPointSizeF(max(8.0, size * 0.042))
         painter.setFont(unit_font)
         painter.setPen(QColor("#9ca3af"))

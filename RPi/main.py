@@ -2,14 +2,13 @@
 Startup script.
 """
 import sys
-from sensor.adc import SensorBoard
 from ui.app_ui import AppUI
-from data_service import DataService
+from data_service import DashboardItems, DataService
 
 
 def main() -> int:
     print("starting")
-    sb = SensorBoard(is_mock=True)
+    sb = DashboardItems()
     data_svc = DataService(sb)
     app = AppUI(sys.argv, data_svc)
 

@@ -5,7 +5,16 @@ from PySide6.QtWidgets import QApplication
 from PySide6.QtGui import QFontDatabase
 
 from data_service import DataService
+from definitions import FontDB
 from .dashboard import Dashboard
+
+dials = {
+    "speedometer": "Gaugemain",
+    "RPM": "Gaugemain",
+    "fuel": "rightside-semicricle",
+    "indicator": "left_small",
+    "nav": "center-toast",
+}
 
 class AppUI:
     """Application instance. It handles all ui states, as well as uses """
@@ -14,8 +23,9 @@ class AppUI:
         self.app.setApplicationName("CarSight")
         self.font_families = self.setup_fonts()
         self.data_service = data_svc
+
         self.dashboard = Dashboard(
-            data_svc=data_svc,
+            data_service=self.data_service,
             ui_refresh_time=100,
             columns=2,
             fonts=self.font_families
@@ -29,16 +39,14 @@ class AppUI:
         # Allow Ctrl+C in the terminal to quit the Qt event loop cleanly
         signal.signal(signal.SIGINT, lambda *_: self.app.quit())
 
-    def setup_fonts(self) -> dict:
+    def setup_fonts(self) -> FontDB:
         ### Orbitron
-        Orbitron_path = Path(__file__).parent.parent / "assets" / "fonts" / "Orbitron-VariableFont_wght.ttf"
-        Orbitron_id = QFontDatabase.addApplicationFont(str(Orbitron_path))
-        if Orbitron_id == -1:
-            raise FileNotFoundError(f"Failed to load font: {Orbitron_path}")
+        Dial_numeric_path = Path(__file__).parent.parent / "assets" / "fonts" / "ScienceGothic-VariableFont.ttf"
+        Dial_numeric_id = QFontDatabase.addApplicationFont(str(Dial_numeric_path))
+        if Dial_numeric_id == -1:
+            raise FileNotFoundError(f"Failed to load font: {Dial_numeric_path}")
 
-        ORBITRON = QFontDatabase.applicationFontFamilies(Orbitron_id)[0]
-        return {
-            "orbitron": ORBITRON
-        }
-        
-        
+        dial_numeric_font = QFontDatabase.applicationFontFamilies(Dial_numeric_id)[0]
+        return FontDB(
+            dial_numeric_font=dial_numeric_font
+        )

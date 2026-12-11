@@ -1,27 +1,27 @@
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QGridLayout, QWidget
 
-from .gauge import GaugeWidget
+from definitions import SensorStatus, FontDB
 from data_service import DataService
-from sensor.definitions import SensorStatus
+from .gauge import GaugeWidget
 
 class Dashboard(QWidget):
     """Displays sensor snapshots from the data service in a grid."""
 
     def __init__(
             self,
-            data_svc: DataService,
+            data_service: DataService,
+            fonts: FontDB,
             ui_refresh_time: int = 100,
             columns: int = 2,
-            fonts=dict(),
             parent=None
         ) -> None:
         super().__init__(parent)
-        self.data_service = data_svc
+        self.data_service = data_service
         self.columns = max(1, columns)
         self._gauges: dict[str, GaugeWidget] = {}
         
-        self.fonts = fonts
+        self.fonts: FontDB = fonts
 
         self.grid = QGridLayout(self)
         self._build_gauges()
@@ -32,20 +32,41 @@ class Dashboard(QWidget):
         self._timer.start()
 
     def _build_gauges(self) -> None:
-        for idx, s in enumerate(self.data_service.sensor_list):
-            gauge = GaugeWidget(
-                sensor_id=str(s.spec.id),
-                name=s.spec.name,
-                unit=s.spec.unit,
-                min_val=s.spec.min,
-                max_val=s.spec.max,
-                parent=self,
-                fonts=self.fonts
-            )
-            row = idx // self.columns
-            col = idx % self.columns
-            self.grid.addWidget(gauge, row, col)
-            self._gauges[str(s.spec.id)] = gauge
+
+        ## large gauges
+        db = self.data_service.dash_items
+        sm = db.speedometer.spec
+        speedometer_gauge = GaugeWidget(
+            sensor_id=sm.id,
+            name=sm.name,
+            unit=sm.unit,
+            min_val=sm.min,
+            max_val=sm.max,
+            parent=self,
+            dial_font=self.fonts.dial_numeric_font
+        )
+        self._gauges.update({sm.id: speedometer_gauge})
+
+        fl = db.fuel.spec
+        fuel_gauge = GaugeWidget(
+            sensor_id=fl.id,
+            name=fl.name,
+            unit=fl.unit,
+            min_val=fl.min,
+            max_val=fl.max,
+            parent=self,
+            dial_font=self.fonts.dial_numeric_font
+        )
+        self._gauges.update({fl.id: fuel_gauge})
+
+        ## side gauges
+
+        ## nav bar
+
+        ## indicators
+
+        self.grid.addWidget(speedometer_gauge, 1, 1)
+        self.grid.addWidget(fuel_gauge, 1, 2)
 
     def refresh(self) -> None:
         snapshot = self.data_service.get_sensor_snapshot()
