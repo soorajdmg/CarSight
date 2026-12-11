@@ -1,4 +1,4 @@
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QTimer, Slot
 from PySide6.QtWidgets import QGridLayout, QWidget
 
 from .gauge import GaugeWidget
@@ -51,3 +51,19 @@ class Dashboard(QWidget):
                 continue
             ok = getattr(reading, "status", SensorStatus.OK) == SensorStatus.OK
             gauge.set_value(reading.value, ok=ok)
+
+    # ── BLE nav slots (invoked from AppUI via QMetaObject.invokeMethod) ───────
+
+    @Slot()
+    def _on_nav_received(self) -> None:
+        """Called when Android sends a navigation instruction over BLE.
+        Extend this slot to display turn-by-turn instructions on the dashboard.
+        """
+        pass
+
+    @Slot()
+    def _on_nav_cleared(self) -> None:
+        """Called when the BLE central disconnects (nav state cleared).
+        Extend this slot to hide any navigation overlay on the dashboard.
+        """
+        pass

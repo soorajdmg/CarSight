@@ -1,6 +1,13 @@
-from adafruit_ads1x15 import ads1x15
 from enum import Enum
 from dataclasses import dataclass
+
+try:
+    from adafruit_ads1x15 import ads1x15
+    _PIN_A0 = ads1x15.Pin.A0
+    _PIN_A1 = ads1x15.Pin.A1
+except (ImportError, NotImplementedError):
+    _PIN_A0 = 0
+    _PIN_A1 = 1
 
 """
 Contains all definitions shared across sensor module.
@@ -55,7 +62,7 @@ class SensorReading:
 
 
 SENSORS: list[SensorSpec] = [
-    SensorSpec(id="fff0", name="Speedometer", unit="km/h", min=0, max=200, pin=ads1x15.Pin.A0),
-    SensorSpec(id="fff1", name="Fuel Level" , unit="L"   , min=0, max=10 , pin=ads1x15.Pin.A1)
+    SensorSpec(id="fff0", name="Speedometer", unit="km/h", min=0, max=200, pin=_PIN_A0),
+    SensorSpec(id="fff1", name="Fuel Level" , unit="L"   , min=0, max=10 , pin=_PIN_A1)
 ]
 """List of all Sensors"""

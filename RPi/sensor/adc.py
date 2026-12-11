@@ -1,13 +1,19 @@
-import board
 from time import time_ns
-from adafruit_ads1x15 import AnalogIn, ADS1115
 
 from .mock import MockADC
+
+try:
+    import board
+    from adafruit_ads1x15 import AnalogIn, ADS1115
+    _HW_AVAILABLE = True
+except (ImportError, NotImplementedError):
+    AnalogIn = None
+    _HW_AVAILABLE = False
 from .definitions import SensorSpec, SensorReading, SensorStatus, SENSORS
 
 
 class Sensor:
-    def __init__(self, spec: SensorSpec, adc_src: AnalogIn | MockADC) -> None:
+    def __init__(self, spec: SensorSpec, adc_src: "AnalogIn | MockADC") -> None:
         self.spec = spec
         self.adc_src = adc_src
 
@@ -61,6 +67,8 @@ class SensorBoard:
 
         else:
             try:
+                if not _HW_AVAILABLE:
+                    raise RuntimeError("Hardware libraries not available on this platform")
                 i2c = board.I2C()
                 ads = ADS1115(i2c)
                 for s in SENSORS:
