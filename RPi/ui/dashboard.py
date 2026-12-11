@@ -13,12 +13,15 @@ class Dashboard(QWidget):
             data_svc: DataService,
             ui_refresh_time: int = 100,
             columns: int = 2,
+            fonts=dict(),
             parent=None
         ) -> None:
         super().__init__(parent)
         self.data_service = data_svc
         self.columns = max(1, columns)
         self._gauges: dict[str, GaugeWidget] = {}
+        
+        self.fonts = fonts
 
         self.grid = QGridLayout(self)
         self._build_gauges()
@@ -37,6 +40,7 @@ class Dashboard(QWidget):
                 min_val=s.spec.min,
                 max_val=s.spec.max,
                 parent=self,
+                fonts=self.fonts
             )
             row = idx // self.columns
             col = idx % self.columns
