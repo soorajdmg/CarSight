@@ -6,7 +6,8 @@ from definitions import Reading, Maneuver
 class DashboardItems:
     speedometer: Sensor
     fuel: Sensor
-    indicator: Sensor
+    turnIndicator: Sensor
+    turnIndicator: Sensor
     navigation: Maneuver
 
     """contains all data structures associated with things in dashboard"""
@@ -81,6 +82,6 @@ class DataService:
         return [
             self.dash_items.speedometer,
             self.dash_items.fuel,
-            self.dash_items.indicator,
+            self.dash_items.turnIndicator,
             self.dash_items.navigation
         ]
