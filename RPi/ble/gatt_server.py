@@ -29,7 +29,7 @@ from ble.codec import (
     encode_telemetry,
 )
 
-from definitions import UUID, THRESHOLDS
+from defs.ble import UUID, THRESHOLDS
 
 class GattServer:
     """Manages BLE GATT notification scheduling and nav write dispatch.

@@ -2,7 +2,8 @@ from time import time_ns
 from adafruit_ads1x15 import AnalogIn, ads1x15
 
 from .mock import MockADC
-from definitions import SensorSpec, NumericReading, SensorStatus, UUID
+from defs.record import NumericRecord
+from defs.sensor import SensorSpec, SensorStatus, UUID
 
 
 class Sensor:
@@ -11,7 +12,7 @@ class Sensor:
         self.spec = spec
         self.source = source
 
-    def read(self) -> NumericReading:
+    def read(self) -> NumericRecord:
         now = time_ns()
         status = SensorStatus.OK
         value = float("nan")
@@ -24,7 +25,7 @@ class Sensor:
         except Exception:
             status = SensorStatus.SENSOR_FAILED
 
-        return NumericReading(
+        return NumericRecord(
             sensor_id=self.spec.id,
             value=value,
             timestamp_ns=now,

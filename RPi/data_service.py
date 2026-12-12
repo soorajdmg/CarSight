@@ -1,7 +1,7 @@
 import threading
 
 from sensor.sensor import Sensor, SENSOR_SPEEDOMETER, SENSOR_FUEL
-from definitions import Reading, Maneuver
+from defs.record import Record, Maneuver
 
 class DashboardItems:
     speedometer: Sensor
@@ -17,9 +17,9 @@ class DashboardItems:
         self.speedometer = SENSOR_SPEEDOMETER
         self.fuel = SENSOR_FUEL
         
-    def get_sensor_readings(self) -> list[Reading]:
+    def get_sensor_readings(self) -> list[Record]:
         """returns sensor reading for all sensors"""
-        readings: list[Reading] = [
+        readings: list[Record] = [
             self.speedometer.read(),
             self.fuel.read(),
         ]
@@ -45,7 +45,7 @@ class DataService:
         self.poll_interval = poll_interval
         self.dash_items = self.setup_dash_items()
         self._lock = threading.Lock()
-        self._store: dict[str, Reading] = {}
+        self._store: dict[str, Record] = {}
         self._stop_event = threading.Event()
         self._thread = threading.Thread(target=self._poll_loop, daemon=True)
 
@@ -66,7 +66,7 @@ class DataService:
                     self._store[item.sensor_id] = item
             self._stop_event.wait(self.poll_interval)
 
-    def get_sensor_snapshot(self) -> dict[str, Reading]:
+    def get_sensor_snapshot(self) -> dict[str, Record]:
         """Returns all current sensor readings"""
         with self._lock:
             return dict(self._store)

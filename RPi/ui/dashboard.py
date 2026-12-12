@@ -1,7 +1,8 @@
 from PySide6.QtCore import QTimer, Slot
 from PySide6.QtWidgets import QGridLayout, QWidget
 
-from definitions import SensorStatus, FontDB
+from defs.app import FontDB
+from defs.sensor import SensorStatus
 from data_service import DataService
 from .gauge import GaugeWidget
 
