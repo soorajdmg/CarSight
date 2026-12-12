@@ -1,10 +1,5 @@
 from enum import Enum
 
-########################################################
-######################### BLE ##########################
-########################################################
-
-
 class THRESHOLDS:
     BLE_FUEL_CHANGE_THRESHOLD = 0.1    # L - notify if fuel changes by this much
     BLE_FUEL_MAX_INTERVAL     = 1.0    # s - notify at least this often regardless

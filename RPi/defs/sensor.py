@@ -1,10 +1,6 @@
 from enum import Enum
 from dataclasses import dataclass
-from defs.ble import UUID
-
-########################################################
-####################### Sensors ########################
-########################################################
+from .ble import UUID
 
 class SensorStatus(str, Enum):
     """Enum representing possible values of status of sensor."""

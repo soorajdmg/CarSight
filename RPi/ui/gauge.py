@@ -3,7 +3,7 @@ from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QWidget
 
-from defs.ble import UUID
+from defs import UUID
 
 class GaugeWidget(QWidget):
     """A gauge card."""

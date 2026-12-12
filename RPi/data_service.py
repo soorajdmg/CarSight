@@ -1,7 +1,7 @@
 import threading
 
 from sensor.sensor import Sensor, SENSOR_SPEEDOMETER, SENSOR_FUEL
-from defs.record import Record, Maneuver
+from defs import Record, Maneuver
 
 class DashboardItems:
     speedometer: Sensor

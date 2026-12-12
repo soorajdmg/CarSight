@@ -2,8 +2,7 @@ from time import time_ns
 from adafruit_ads1x15 import AnalogIn, ads1x15
 
 from .mock import MockADC
-from defs.record import NumericRecord
-from defs.sensor import SensorSpec, SensorStatus, UUID
+from defs import NumericRecord, SensorSpec, SensorStatus, UUID
 
 
 class Sensor:

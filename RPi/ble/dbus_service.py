@@ -28,8 +28,7 @@ import dbus.mainloop.glib
 from gi.repository import GLib
 
 from ble.gatt_server import GattServer
-from defs.app import  APP_NAME
-from defs.ble import UUID, BLE, DBUS
+from defs import APP_NAME, UUID, BLE, DBUS
 
 # ── D-Bus classes (defined only when dbus is available) ───────────────────────
 # All decorator references to dbus.service.method / signal live inside this

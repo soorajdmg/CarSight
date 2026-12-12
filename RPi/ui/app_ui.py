@@ -6,7 +6,7 @@ from PySide6.QtWidgets import QApplication
 from PySide6.QtGui import QFontDatabase
 
 from data_service import DataService
-from defs.app import FontDB
+from defs import FontDB
 from .dashboard import Dashboard
 
 dials = {

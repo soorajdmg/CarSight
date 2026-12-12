@@ -1,10 +1,7 @@
 from typing import Any
 from enum import Enum
 from dataclasses import dataclass
-from defs.sensor import SensorStatus
-########################################################
-###################### Readings ########################
-########################################################
+from .sensor import SensorStatus
 
 @dataclass(frozen=True)
 class Record:
