@@ -29,17 +29,7 @@ from ble.codec import (
     encode_telemetry,
 )
 
-_UUID_SUFFIX = "-6c2b-4d1e-9a3f-2b7c8e5d1a60"
-
-UUID_SERVICE   = f"4f0a0000{_UUID_SUFFIX}"
-UUID_TELEMETRY = f"4f0a0001{_UUID_SUFFIX}"
-UUID_FUEL      = f"4f0a0002{_UUID_SUFFIX}"
-UUID_STATUS    = f"4f0a0003{_UUID_SUFFIX}"
-UUID_NAV_WRITE = f"4f0a0004{_UUID_SUFFIX}"
-
-_FUEL_CHANGE_THRESHOLD = 0.5    # L — notify if fuel changes by this much
-_FUEL_MAX_INTERVAL     = 1.0    # s  — notify at least this often regardless
-
+from definitions import UUID, THRESHOLDS
 
 class GattServer:
     """Manages BLE GATT notification scheduling and nav write dispatch.
@@ -74,21 +64,21 @@ class GattServer:
         self._last_warning_ids: frozenset[str] = frozenset()
         self._connected: bool = False
 
-        self._notify_callbacks: dict[str, list[Callable[[bytes], None]]] = {
-            UUID_TELEMETRY: [],
-            UUID_FUEL: [],
-            UUID_STATUS: [],
+        self._notify_callbacks: dict[UUID, list[Callable[[bytes], None]]] = {
+            UUID.TELEMETRY: [],
+            UUID.FUEL: [],
+            UUID.STATUS: [],
         }
 
     # ── Callback registration ─────────────────────────────────────────────────
 
-    def register_notify_callback(self, uuid: str, cb: Callable[[bytes], None]) -> None:
+    def register_notify_callback(self, uuid: UUID, cb: Callable[[bytes], None]) -> None:
         """Register a function called with (data: bytes) when a characteristic fires.
         Called by dbus_service.py to wire D-Bus PropertiesChanged signals.
         """
         self._notify_callbacks.setdefault(uuid, []).append(cb)
 
-    def _fire(self, uuid: str, data: bytes) -> None:
+    def _fire(self, uuid: UUID, data: bytes) -> None:
         for cb in self._notify_callbacks.get(uuid, []):
             cb(data)
 
@@ -103,7 +93,7 @@ class GattServer:
         self._seq = (self._seq + 1) & 0xFFFF
         uptime_ms = int(time.monotonic() * 1000) & 0xFFFFFFFF
         data = encode_telemetry(self._store, self._seq, uptime_ms)
-        self._fire(UUID_TELEMETRY, data)
+        self._fire(UUID.TELEMETRY, data)
         return data
 
     def fuel_tick(self) -> bool:
@@ -118,8 +108,8 @@ class GattServer:
         elapsed = now - self._last_fuel_notify_time
 
         should_notify = (
-            abs(current_fuel - self._last_fuel) >= _FUEL_CHANGE_THRESHOLD
-            or elapsed >= _FUEL_MAX_INTERVAL
+            abs(current_fuel - self._last_fuel) >= THRESHOLDS.BLE_FUEL_CHANGE_THRESHOLD
+            or elapsed >= THRESHOLDS.BLE_FUEL_MAX_INTERVAL
         )
         if not should_notify:
             return False
@@ -134,7 +124,7 @@ class GattServer:
             warn_level = 0
 
         data = encode_fuel(self._store, warning_level=warn_level)
-        self._fire(UUID_FUEL, data)
+        self._fire(UUID.FUEL, data)
         self._last_fuel = current_fuel
         self._last_fuel_notify_time = now
         return True
@@ -158,7 +148,7 @@ class GattServer:
             backend_version=1,
             active_warning_ids=list(current_ids),
         )
-        self._fire(UUID_STATUS, data)
+        self._fire(UUID.STATUS, data)
 
     # ── Nav write ─────────────────────────────────────────────────────────────
 

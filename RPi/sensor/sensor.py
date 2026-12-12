@@ -2,7 +2,7 @@ from time import time_ns
 from adafruit_ads1x15 import AnalogIn, ads1x15
 
 from .mock import MockADC
-from definitions import SensorSpec, NumericReading, SensorStatus, SensID
+from definitions import SensorSpec, NumericReading, SensorStatus, UUID
 
 
 class Sensor:
@@ -39,9 +39,9 @@ class FaultySensor(Sensor):
 
 
 
-SENS_SPECS: dict[SensID, SensorSpec] = {
-    SensID.SPEEDOMETER: SensorSpec(SensID.SPEEDOMETER, "Speedometer", "km/h", 0, 180, ads1x15.Pin.A0),
-    SensID.FUEL       : SensorSpec(SensID.FUEL       , "Fuel Level" , "L"   , 0, 10 , ads1x15.Pin.A1),
+SENS_SPECS: dict[UUID, SensorSpec] = {
+    UUID.SPEEDOMETER: SensorSpec(UUID.SPEEDOMETER, "Speedometer", "km/h", 0, 180, ads1x15.Pin.A0),
+    UUID.FUEL       : SensorSpec(UUID.FUEL       , "Fuel Level" , "L"   , 0, 10 , ads1x15.Pin.A1),
 }
 """List of spec of all Sensors"""
 
@@ -49,18 +49,18 @@ SENS_SPECS: dict[SensID, SensorSpec] = {
 """List of all Sensors"""
 
 SENSOR_SPEEDOMETER = Sensor(
-    SENS_SPECS[SensID.SPEEDOMETER],
-    MockADC(SENS_SPECS[SensID.SPEEDOMETER].pin,
-        SENS_SPECS[SensID.SPEEDOMETER].min,
-        SENS_SPECS[SensID.SPEEDOMETER].max,
+    SENS_SPECS[UUID.SPEEDOMETER],
+    MockADC(SENS_SPECS[UUID.SPEEDOMETER].pin,
+        SENS_SPECS[UUID.SPEEDOMETER].min,
+        SENS_SPECS[UUID.SPEEDOMETER].max,
         error_prob=0
     )
 )
 SENSOR_FUEL = Sensor(
-    SENS_SPECS[SensID.FUEL],
-    MockADC(SENS_SPECS[SensID.FUEL].pin,
-        SENS_SPECS[SensID.FUEL].min,
-        SENS_SPECS[SensID.FUEL].max,
+    SENS_SPECS[UUID.FUEL],
+    MockADC(SENS_SPECS[UUID.FUEL].pin,
+        SENS_SPECS[UUID.FUEL].min,
+        SENS_SPECS[UUID.FUEL].max,
         error_prob=0
     )
 )

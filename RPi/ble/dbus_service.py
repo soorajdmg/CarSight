@@ -21,205 +21,174 @@ from __future__ import annotations
 
 import threading
 from typing import Any
+import dbus
+import dbus.service
+import dbus.exceptions
+import dbus.mainloop.glib
+from gi.repository import GLib
 
-from ble.gatt_server import (
-    GattServer,
-    UUID_FUEL,
-    UUID_NAV_WRITE,
-    UUID_SERVICE,
-    UUID_STATUS,
-    UUID_TELEMETRY,
-)
-
-try:
-    import dbus
-    import dbus.service
-    import dbus.exceptions
-    import dbus.mainloop.glib
-    from gi.repository import GLib
-    _DBUS_AVAILABLE = True
-except ImportError:
-    _DBUS_AVAILABLE = False
-
-# ── D-Bus constants ───────────────────────────────────────────────────────────
-
-_BLUEZ_SERVICE_NAME   = "org.bluez"
-_GATT_MANAGER_IFACE   = "org.bluez.GattManager1"
-_LE_ADV_MANAGER_IFACE = "org.bluez.LEAdvertisingManager1"
-_DBUS_OM_IFACE        = "org.freedesktop.DBus.ObjectManager"
-_DBUS_PROP_IFACE      = "org.freedesktop.DBus.Properties"
-_GATT_SERVICE_IFACE   = "org.bluez.GattService1"
-_GATT_CHRC_IFACE      = "org.bluez.GattCharacteristic1"
-_LE_ADV_IFACE         = "org.bluez.LEAdvertisement1"
-
-_APP_PATH     = "/com/carsight"
-_SERVICE_PATH = "/com/carsight/service0"
-_ADV_PATH     = "/com/carsight/advertisement0"
-
-_LOCAL_NAME   = "CarSight"
-
+from ble.gatt_server import GattServer
+from definitions import UUID, APP_NAME, BLE, DBUS
 
 # ── D-Bus classes (defined only when dbus is available) ───────────────────────
 # All decorator references to dbus.service.method / signal live inside this
 # block so they are never evaluated on platforms where dbus is not installed.
 
-if _DBUS_AVAILABLE:
+class _GattCharacteristic(dbus.service.Object):
+    """Base D-Bus object for one GATT characteristic."""
 
-    class _GattCharacteristic(dbus.service.Object):
-        """Base D-Bus object for one GATT characteristic."""
+    def __init__(self, bus: Any, index: int, uuid: str, flags: list[str]) -> None:
+        self._uuid      = uuid
+        self._flags     = flags
+        self._value: list = []
+        self._notifying = False
+        self._path      = f"{BLE.SERVICE_PATH}/char{index}"
+        super().__init__(bus, self._path)
 
-        def __init__(self, bus: Any, index: int, uuid: str, flags: list[str]) -> None:
-            self._uuid      = uuid
-            self._flags     = flags
-            self._value: list = []
-            self._notifying = False
-            self._path      = f"{_SERVICE_PATH}/char{index}"
-            super().__init__(bus, self._path)
-
-        def get_properties(self) -> dict:
-            return {
-                _GATT_CHRC_IFACE: {
-                    "Service":   dbus.ObjectPath(_SERVICE_PATH),
-                    "UUID":      self._uuid,
-                    "Flags":     dbus.Array(self._flags, signature="s"),
-                    "Value":     dbus.Array(self._value, signature="y"),
-                    "Notifying": dbus.Boolean(self._notifying),
-                }
+    def get_properties(self) -> dict:
+        return {
+            DBUS.GATT_CHRC_IFACE: {
+                "Service":   dbus.ObjectPath(BLE.SERVICE_PATH),
+                "UUID":      self._uuid,
+                "Flags":     dbus.Array(self._flags, signature="s"),
+                "Value":     dbus.Array(self._value, signature="y"),
+                "Notifying": dbus.Boolean(self._notifying),
             }
+        }
 
-        @dbus.service.method(_DBUS_PROP_IFACE, in_signature="s", out_signature="a{sv}")
-        def GetAll(self, interface: str) -> dict:
-            if interface != _GATT_CHRC_IFACE:
-                raise dbus.exceptions.DBusException(
-                    f"No such interface: {interface}",
-                    name="org.freedesktop.DBus.Error.InvalidArgs",
-                )
-            return self.get_properties()[_GATT_CHRC_IFACE]
+    @dbus.service.method(DBUS.PROP_IFACE, in_signature="s", out_signature="a{sv}")
+    def GetAll(self, interface: str) -> dict:
+        if interface != DBUS.GATT_CHRC_IFACE:
+            raise dbus.exceptions.DBusException(
+                f"No such interface: {interface}",
+                name="org.freedesktop.DBus.Error.InvalidArgs",
+            )
+        return self.get_properties()[DBUS.GATT_CHRC_IFACE]
 
-        @dbus.service.method(_GATT_CHRC_IFACE, in_signature="a{sv}", out_signature="ay")
-        def ReadValue(self, options: dict) -> list:
-            return self._value
+    @dbus.service.method(DBUS.GATT_CHRC_IFACE, in_signature="a{sv}", out_signature="ay")
+    def ReadValue(self, options: dict) -> list:
+        return self._value
 
-        @dbus.service.method(_GATT_CHRC_IFACE, in_signature="aya{sv}")
-        def WriteValue(self, value: list, options: dict) -> None:
-            pass  # overridden by _NavWriteCharacteristic
+    @dbus.service.method(DBUS.GATT_CHRC_IFACE, in_signature="aya{sv}")
+    def WriteValue(self, value: list, options: dict) -> None:
+        pass  # overridden by _NavWriteCharacteristic
 
-        @dbus.service.method(_GATT_CHRC_IFACE)
-        def StartNotify(self) -> None:
-            self._notifying = True
+    @dbus.service.method(DBUS.GATT_CHRC_IFACE)
+    def StartNotify(self) -> None:
+        self._notifying = True
 
-        @dbus.service.method(_GATT_CHRC_IFACE)
-        def StopNotify(self) -> None:
-            self._notifying = False
+    @dbus.service.method(DBUS.GATT_CHRC_IFACE)
+    def StopNotify(self) -> None:
+        self._notifying = False
 
-        @dbus.service.signal(_DBUS_PROP_IFACE, signature="sa{sv}as")
-        def PropertiesChanged(self, interface: str, changed: dict, invalidated: list) -> None:
-            pass
+    @dbus.service.signal(DBUS.PROP_IFACE, signature="sa{sv}as")
+    def PropertiesChanged(self, interface: str, changed: dict, invalidated: list) -> None:
+        pass
 
-        def send_notification(self, data: bytes) -> None:
-            """Push a value notification to a connected central.
-            Must be called from the GLib loop thread.
-            """
-            if not self._notifying:
-                return
-            self._value = [dbus.Byte(b) for b in data]
-            self.PropertiesChanged(
-                _GATT_CHRC_IFACE,
-                {"Value": dbus.Array(self._value, signature="y")},
-                dbus.Array([], signature="s"),
+    def send_notification(self, data: bytes) -> None:
+        """Push a value notification to a connected central.
+        Must be called from the GLib loop thread.
+        """
+        if not self._notifying:
+            return
+        self._value = [dbus.Byte(b) for b in data]
+        self.PropertiesChanged(
+            DBUS.GATT_CHRC_IFACE,
+            {"Value": dbus.Array(self._value, signature="y")},
+            dbus.Array([], signature="s"),
+        )
+
+class _NavWriteCharacteristic(_GattCharacteristic):
+    """Characteristic 3 (index 3) — write-with-response for nav instructions."""
+
+    def __init__(self, bus: Any, gatt_srv: GattServer) -> None:
+        super().__init__(bus, 3, UUID.NAV_WRITE, ["write"])
+        self._gatt = gatt_srv
+
+    @dbus.service.method(DBUS.GATT_CHRC_IFACE, in_signature="aya{sv}")
+    def WriteValue(self, value: list, options: dict) -> None:
+        data = bytes(value)
+        try:
+            self._gatt.handle_nav_write(data)
+        except ValueError as exc:
+            raise dbus.exceptions.DBusException(
+                str(exc), name="org.bluez.Error.InvalidValueLength"
             )
 
-    class _NavWriteCharacteristic(_GattCharacteristic):
-        """Characteristic 3 (index 3) — write-with-response for nav instructions."""
+class _GattService(dbus.service.Object):
+    """The GATT service object exported at _SERVICE_PATH."""
 
-        def __init__(self, bus: Any, gatt_srv: GattServer) -> None:
-            super().__init__(bus, 3, UUID_NAV_WRITE, ["write"])
-            self._gatt = gatt_srv
+    def __init__(self, bus: Any, characteristics: list) -> None:
+        self._characteristics = characteristics
+        super().__init__(bus, BLE.SERVICE_PATH)
 
-        @dbus.service.method(_GATT_CHRC_IFACE, in_signature="aya{sv}")
-        def WriteValue(self, value: list, options: dict) -> None:
-            data = bytes(value)
-            try:
-                self._gatt.handle_nav_write(data)
-            except ValueError as exc:
-                raise dbus.exceptions.DBusException(
-                    str(exc), name="org.bluez.Error.InvalidValueLength"
-                )
-
-    class _GattService(dbus.service.Object):
-        """The GATT service object exported at _SERVICE_PATH."""
-
-        def __init__(self, bus: Any, characteristics: list) -> None:
-            self._characteristics = characteristics
-            super().__init__(bus, _SERVICE_PATH)
-
-        def get_properties(self) -> dict:
-            return {
-                _GATT_SERVICE_IFACE: {
-                    "UUID":    UUID_SERVICE,
-                    "Primary": dbus.Boolean(True),
-                }
+    def get_properties(self) -> dict:
+        return {
+            DBUS.GATT_SERVICE_IFACE: {
+                "UUID":    UUID.SERVICE,
+                "Primary": dbus.Boolean(True),
             }
+        }
 
-        @dbus.service.method(_DBUS_PROP_IFACE, in_signature="s", out_signature="a{sv}")
-        def GetAll(self, interface: str) -> dict:
-            if interface != _GATT_SERVICE_IFACE:
-                raise dbus.exceptions.DBusException(
-                    f"No such interface: {interface}",
-                    name="org.freedesktop.DBus.Error.InvalidArgs",
-                )
-            return self.get_properties()[_GATT_SERVICE_IFACE]
+    @dbus.service.method(DBUS.PROP_IFACE, in_signature="s", out_signature="a{sv}")
+    def GetAll(self, interface: str) -> dict:
+        if interface != DBUS.GATT_SERVICE_IFACE:
+            raise dbus.exceptions.DBusException(
+                f"No such interface: {interface}",
+                name="org.freedesktop.DBus.Error.InvalidArgs",
+            )
+        return self.get_properties()[DBUS.GATT_SERVICE_IFACE]
 
-    class _GattApplication(dbus.service.Object):
-        """Root GATT application object at _APP_PATH.
+class _GattApplication(dbus.service.Object):
+    """Root GATT application object at _APP_PATH.
 
-        BlueZ calls GetManagedObjects() on this to discover services and
-        characteristics during RegisterApplication.
-        """
+    BlueZ calls GetManagedObjects() on this to discover services and
+    characteristics during RegisterApplication.
+    """
 
-        def __init__(self, bus: Any, service: _GattService, characteristics: list) -> None:
-            self._service = service
-            self._characteristics = characteristics
-            super().__init__(bus, _APP_PATH)
+    def __init__(self, bus: Any, service: _GattService, characteristics: list) -> None:
+        self._service = service
+        self._characteristics = characteristics
+        super().__init__(bus, BLE.APP_PATH)
 
-        @dbus.service.method(_DBUS_OM_IFACE, out_signature="a{oa{sa{sv}}}")
-        def GetManagedObjects(self) -> dict:
-            result: dict = {}
-            result[dbus.ObjectPath(_SERVICE_PATH)] = self._service.get_properties()
-            for chrc in self._characteristics:
-                result[dbus.ObjectPath(chrc._path)] = chrc.get_properties()
-            return result
+    @dbus.service.method(DBUS.OM_IFACE, out_signature="a{oa{sa{sv}}}")
+    def GetManagedObjects(self) -> dict:
+        result: dict = {}
+        result[dbus.ObjectPath(BLE.SERVICE_PATH)] = self._service.get_properties()
+        for chrc in self._characteristics:
+            result[dbus.ObjectPath(chrc._path)] = chrc.get_properties()
+        return result
 
-    class _BLEAdvertisement(dbus.service.Object):
-        """LEAdvertisement1 object: advertises the CarSight service UUID."""
+class _BLEAdvertisement(dbus.service.Object):
+    """LEAdvertisement1 object: advertises the CarSight service UUID."""
 
-        def __init__(self, bus: Any) -> None:
-            self._adv_type      = "peripheral"
-            self._service_uuids = [UUID_SERVICE]
-            self._local_name    = _LOCAL_NAME
-            super().__init__(bus, _ADV_PATH)
+    def __init__(self, bus: Any) -> None:
+        self._adv_type      = "peripheral"
+        self._service_uuids = [UUID.SERVICE]
+        self._local_name    = APP_NAME
+        super().__init__(bus, BLE.ADV_PATH)
 
-        def get_properties(self) -> dict:
-            return {
-                _LE_ADV_IFACE: {
-                    "Type":         self._adv_type,
-                    "ServiceUUIDs": dbus.Array(self._service_uuids, signature="s"),
-                    "LocalName":    self._local_name,
-                }
+    def get_properties(self) -> dict:
+        return {
+            DBUS.LE_ADV_IFACE: {
+                "Type":         self._adv_type,
+                "ServiceUUIDs": dbus.Array(self._service_uuids, signature="s"),
+                "LocalName":    self._local_name,
             }
+        }
 
-        @dbus.service.method(_DBUS_PROP_IFACE, in_signature="s", out_signature="a{sv}")
-        def GetAll(self, interface: str) -> dict:
-            if interface != _LE_ADV_IFACE:
-                raise dbus.exceptions.DBusException(
-                    f"No such interface: {interface}",
-                    name="org.freedesktop.DBus.Error.InvalidArgs",
-                )
-            return self.get_properties()[_LE_ADV_IFACE]
+    @dbus.service.method(DBUS.PROP_IFACE, in_signature="s", out_signature="a{sv}")
+    def GetAll(self, interface: str) -> dict:
+        if interface != DBUS.LE_ADV_IFACE:
+            raise dbus.exceptions.DBusException(
+                f"No such interface: {interface}",
+                name="org.freedesktop.DBus.Error.InvalidArgs",
+            )
+        return self.get_properties()[DBUS.LE_ADV_IFACE]
 
-        @dbus.service.method(_LE_ADV_IFACE)
-        def Release(self) -> None:
-            pass
+    @dbus.service.method(DBUS.LE_ADV_IFACE)
+    def Release(self) -> None:
+        pass
 
 
 # ── BLEThread ─────────────────────────────────────────────────────────────────
@@ -242,16 +211,7 @@ class BLEThread:
         )
 
     def start(self) -> None:
-        """Start the BLE daemon thread.
-
-        Raises:
-            RuntimeError: if dbus-python or GLib are not installed.
-        """
-        if not _DBUS_AVAILABLE:
-            raise RuntimeError(
-                "dbus-python / GLib not available. "
-                "On Raspberry Pi OS run: sudo apt install python3-dbus python3-gi"
-            )
+        """Start the BLE daemon thread."""
         self._thread.start()
 
     def stop(self) -> None:
@@ -275,37 +235,37 @@ class BLEThread:
         # Power on the adapter
         try:
             adapter_props = dbus.Interface(
-                bus.get_object(_BLUEZ_SERVICE_NAME, adapter_path),
-                _DBUS_PROP_IFACE,
+                bus.get_object(DBUS.BLUEZ_SERVICE_NAME, adapter_path),
+                DBUS.PROP_IFACE,
             )
             adapter_props.Set("org.bluez.Adapter1", "Powered", dbus.Boolean(True))
         except dbus.exceptions.DBusException as exc:
             print(f"[BLE] Could not power on adapter: {exc}")
 
         # Build characteristic objects
-        chrc_telemetry = _GattCharacteristic(bus, 0, UUID_TELEMETRY, ["read", "notify"])
-        chrc_fuel      = _GattCharacteristic(bus, 1, UUID_FUEL,      ["read", "notify"])
-        chrc_status    = _GattCharacteristic(bus, 2, UUID_STATUS,     ["read", "notify"])
+        chrc_telemetry = _GattCharacteristic(bus, 0, UUID.TELEMETRY, ["read", "notify"])
+        chrc_fuel      = _GattCharacteristic(bus, 1, UUID.FUEL,      ["read", "notify"])
+        chrc_status    = _GattCharacteristic(bus, 2, UUID.STATUS,     ["read", "notify"])
         chrc_nav_write = _NavWriteCharacteristic(bus, self._gatt)
 
         characteristics = [chrc_telemetry, chrc_fuel, chrc_status, chrc_nav_write]
 
         # Wire GattServer notify callbacks → D-Bus send_notification
-        self._gatt.register_notify_callback(UUID_TELEMETRY, chrc_telemetry.send_notification)
-        self._gatt.register_notify_callback(UUID_FUEL,      chrc_fuel.send_notification)
-        self._gatt.register_notify_callback(UUID_STATUS,    chrc_status.send_notification)
+        self._gatt.register_notify_callback(UUID.TELEMETRY, chrc_telemetry.send_notification)
+        self._gatt.register_notify_callback(UUID.FUEL,      chrc_fuel.send_notification)
+        self._gatt.register_notify_callback(UUID.STATUS,    chrc_status.send_notification)
 
         # Build and register GATT application
         service     = _GattService(bus, characteristics)
         application = _GattApplication(bus, service, characteristics)  # noqa: F841
 
         gatt_manager = dbus.Interface(
-            bus.get_object(_BLUEZ_SERVICE_NAME, adapter_path),
-            _GATT_MANAGER_IFACE,
+            bus.get_object(DBUS.BLUEZ_SERVICE_NAME, adapter_path),
+            DBUS.GATT_MANAGER_IFACE,
         )
         try:
             gatt_manager.RegisterApplication(
-                _APP_PATH, {},
+                BLE.APP_PATH, {},
                 reply_handler=lambda: print("[BLE] GATT application registered."),
                 error_handler=lambda e: print(f"[BLE] GATT registration failed: {e}"),
             )
@@ -315,12 +275,12 @@ class BLEThread:
         # Build and register advertisement
         advertisement = _BLEAdvertisement(bus)  # noqa: F841
         adv_manager = dbus.Interface(
-            bus.get_object(_BLUEZ_SERVICE_NAME, adapter_path),
-            _LE_ADV_MANAGER_IFACE,
+            bus.get_object(DBUS.BLUEZ_SERVICE_NAME, adapter_path),
+            DBUS.LE_ADV_MANAGER_IFACE,
         )
         try:
             adv_manager.RegisterAdvertisement(
-                _ADV_PATH, {},
+                BLE.ADV_PATH, {},
                 reply_handler=lambda: print("[BLE] Advertisement registered."),
                 error_handler=lambda e: print(f"[BLE] Advertisement registration failed: {e}"),
             )
@@ -330,7 +290,7 @@ class BLEThread:
         # Subscribe to BlueZ device connection / disconnection signals
         bus.add_signal_receiver(
             self._on_properties_changed,
-            dbus_interface=_DBUS_PROP_IFACE,
+            dbus_interface=DBUS.PROP_IFACE,
             signal_name="PropertiesChanged",
             path_keyword="path",
         )
@@ -347,11 +307,11 @@ class BLEThread:
 
         # Unregister on clean shutdown (best-effort)
         try:
-            adv_manager.UnregisterAdvertisement(_ADV_PATH)
+            adv_manager.UnregisterAdvertisement(BLE.ADV_PATH)
         except Exception:
             pass
         try:
-            gatt_manager.UnregisterApplication(_APP_PATH)
+            gatt_manager.UnregisterApplication(BLE.APP_PATH)
         except Exception:
             pass
 
@@ -400,12 +360,12 @@ class BLEThread:
         """Return the D-Bus path of the first BlueZ adapter that supports GATT."""
         try:
             om = dbus.Interface(
-                bus.get_object(_BLUEZ_SERVICE_NAME, "/"),
-                _DBUS_OM_IFACE,
+                bus.get_object(DBUS.BLUEZ_SERVICE_NAME, "/"),
+                DBUS.OM_IFACE,
             )
             objects = om.GetManagedObjects()
             for path, ifaces in objects.items():
-                if _GATT_MANAGER_IFACE in ifaces:
+                if DBUS.GATT_MANAGER_IFACE in ifaces:
                     return str(path)
         except dbus.exceptions.DBusException as exc:
             print(f"[BLE] Could not enumerate BlueZ objects: {exc}")

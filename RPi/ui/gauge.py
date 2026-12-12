@@ -3,14 +3,14 @@ from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QWidget
 
-from definitions import SensID
+from definitions import UUID
 
 class GaugeWidget(QWidget):
     """A gauge card."""
 
     def __init__(
             self,
-            sensor_id: SensID,
+            sensor_id: UUID,
             name: str,
             unit: str,
             min_val: float = 0,
