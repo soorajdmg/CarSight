@@ -1,12 +1,12 @@
 import threading
 
 from sensor.sensor import Sensor, SENSOR_SPEEDOMETER, SENSOR_FUEL
-from defs import Record, Maneuver
+from defs import Record, Maneuver, UUID
+from log import *
 
 class DashboardItems:
     speedometer: Sensor
     fuel: Sensor
-    turnIndicator: Sensor
     turnIndicator: Sensor
     navigation: Maneuver
 
@@ -16,6 +16,7 @@ class DashboardItems:
         """Initializes dashboard items"""
         self.speedometer = SENSOR_SPEEDOMETER
         self.fuel = SENSOR_FUEL
+        info("Initialized dashboard items", __name__)
         
     def get_sensor_readings(self) -> list[Record]:
         """returns sensor reading for all sensors"""
@@ -25,6 +26,14 @@ class DashboardItems:
         ]
 
         return readings
+    def get_sensor_list(self) -> list[Sensor|Maneuver]:
+        """Returns list of all sensors currently being polled"""
+        return [
+            self.speedometer,
+            self.fuel,
+            self.turnIndicator,
+            self.navigation
+        ]
 
 
 class DataService:
@@ -43,22 +52,28 @@ class DataService:
         """
         self.board = board
         self.poll_interval = poll_interval
-        self.dash_items = self.setup_dash_items()
         self._lock = threading.Lock()
-        self._store: dict[str, Record] = {}
+        self._store: dict[UUID, Record] = {}
         self._stop_event = threading.Event()
-        self._thread = threading.Thread(target=self._poll_loop, daemon=True)
+        self._thread = threading.Thread(target=self._poll_loop, name="DataService-Poller", daemon=False)
+        info("initialized Data Services", __name__)
+
 
     def start(self):
         """starts the thread which polls value from sensor"""
+        info("Starting data service", __name__)
         self._thread.start()
 
     def stop(self):
         """stops polling thread"""
         self._stop_event.set()
-        self._thread.join(timeout=1.0)
+        if self._thread.is_alive():
+            self._thread.join()
+
+        info("Data service stopped", __name__)
 
     def _poll_loop(self):
+        info("Polling Sensors", __name__, "DS._poll_loop")
         while not self._stop_event.is_set():
             readings = self.board.get_sensor_readings()
             with self._lock:
@@ -66,22 +81,19 @@ class DataService:
                     self._store[item.sensor_id] = item
             self._stop_event.wait(self.poll_interval)
 
-    def get_sensor_snapshot(self) -> dict[str, Record]:
+    def get_sensor_snapshot(self) -> dict[UUID, Record]:
         """Returns all current sensor readings"""
         with self._lock:
             return dict(self._store)
 
-    def setup_dash_items(self) -> DashboardItems:
-        return DashboardItems(
-
-        )
-
     @property
     def sensor_list(self) -> list[Sensor|Maneuver]:
         """Returns list of all sensors currently being polled"""
-        return [
-            self.dash_items.speedometer,
-            self.dash_items.fuel,
-            self.dash_items.turnIndicator,
-            self.dash_items.navigation
-        ]
+        return self.board.get_sensor_list()
+
+class A:
+    def __init__(self):
+        self.a = self.create_a()
+
+    def create_a(self):
+        return A()

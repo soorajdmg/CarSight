@@ -1,4 +1,5 @@
 PySide6-Essentials
 adafruit-circuitpython-ads1x15
-bless
+dbus-next
 noise
+qasync

@@ -8,6 +8,7 @@ from PySide6.QtGui import QFontDatabase
 from data_service import DataService
 from defs import FontDB
 from .dashboard import Dashboard
+from log import *
 
 dials = {
     "speedometer": "Gaugemain",
@@ -19,9 +20,7 @@ dials = {
 
 class AppUI:
     """Application instance. It handles all ui states, as well as uses """
-    def __init__(self, sys_argv: list[str], data_svc: DataService):
-        self.app = QApplication(sys_argv)
-        self.app.setApplicationName("CarSight")
+    def __init__(self, data_svc: DataService):
         self.font_families = self.setup_fonts()
         self.data_service = data_svc
         self.dashboard = Dashboard(
@@ -33,10 +32,9 @@ class AppUI:
         
         self.dashboard.resize(800, 480)
 
-        self.app.aboutToQuit.connect(self.data_service.stop)
-
         # Allow Ctrl+C in the terminal to quit the Qt event loop cleanly
-        signal.signal(signal.SIGINT, lambda *_: self.app.quit())
+        info("initialized App UI", __name__)
+
     def on_nav_received(self, nav) -> None:
         """Thread-safe nav write handler called from the BLE thread.
 

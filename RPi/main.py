@@ -1,43 +1,79 @@
 """
-Startup script.
+Application entry point and lifecycle manager.
 """
 import sys
+import asyncio
+
+from PySide6.QtWidgets import QApplication
+from qasync import QEventLoop
+
 from ui.app_ui import AppUI
 from data_service import DashboardItems, DataService
-from ble import BLEThread, GattServer, DataServiceAdapter, WarningManagerStub, NavManagerStub
+from ble import BLEServer
+from log import *
 
-
-def main() -> int:
-    print("starting")
-    sb = DashboardItems()
-    data_svc = DataService(sb)
-
-    # Build BLE object graph
-    store   = DataServiceAdapter(data_svc)
-    wm      = WarningManagerStub()
-    nm      = NavManagerStub()   # nav callbacks wired after AppUI is constructed
-    gatt_srv = GattServer(store, wm, nm, notify_hz=5.0)
-    ble_thread = BLEThread(gatt_srv)
-
-    app = AppUI(sys.argv, data_svc)
-
-    # Wire nav callbacks now that the UI exists
-    # NavManagerStub fires these from the BLE thread;
-    # AppUI.on_nav_* dispatch to the Qt main thread safely.
-    nm._on_nav_received = app.on_nav_received
-    nm._on_nav_cleared  = app.on_nav_cleared
-
-    app.dashboard.show()
-    data_svc.start()
+async def cleanup(
+    ble_server: BLEServer,
+    ble_server_task,
+    data_service: DataService
+    ):
+    warn("Application shutdown initiated", "main")
 
     try:
-        ble_thread.start()
-    except RuntimeError as exc:
-        print(f"BLE unavailable: {exc}")
+        await ble_server.stop()
+    except Exception as exc:
+        exception(f"BLE shutdown failed: {exc}", "main")
 
-    app.app.aboutToQuit.connect(ble_thread.stop)
-    
-    return app.app.exec()
+    try:
+        #  Wait for the BLE task to finish
+        await ble_server_task
+    except asyncio.CancelledError:
+        warn("BLE task cancelled", "main")
+    except Exception as exc:
+        exception(f"BLE task failed: {exc}", "main")
+
+    try:
+        data_service.stop()
+    except Exception as exc:
+        exception(f"DataService shutdown failed: {exc}", "main")
+
+    info("All services stopped", "main")
+
+
+async def main(qapp: QApplication):
+    info("Starting", "main")
+    qapp.setQuitOnLastWindowClosed(False)
+
+    close_event = asyncio.Event()
+
+    board = DashboardItems()
+    data_service = DataService(board)
+
+    app_ui = AppUI(data_service)
+
+    app_ui.dashboard.attach_close_evt(close_event.set)
+    app_ui.dashboard.show()
+    data_service.start()
+
+    server = BLEServer(
+        data_service=data_service,
+        poll_interval=0.1
+    )
+
+    server_task = asyncio.create_task(server.start(), name="BLE_server")
+
+    try:
+        await close_event.wait()
+
+    finally:
+        await cleanup(server, server_task, data_service)
+
+        app_ui.dashboard.allow_close()
+        app_ui.dashboard.close()
+
+        info("App has shutdown", "main")
+
 
 if __name__ == "__main__":
-    main()
+    qapp = QApplication(sys.argv)
+    asyncio.run(main(qapp), loop_factory=QEventLoop)

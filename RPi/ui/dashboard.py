@@ -1,12 +1,17 @@
-from PySide6.QtCore import QTimer, Slot
+from typing import Callable
+from PySide6.QtCore import QTimer, Signal
 from PySide6.QtWidgets import QGridLayout, QWidget
 
-from defs import FontDB, SensorStatus
+from defs import FontDB, SensorStatus, UUID
 from data_service import DataService
+from log import *
 from .gauge import GaugeWidget
 
 class Dashboard(QWidget):
     """Displays sensor snapshots from the data service in a grid."""
+
+    _closeRequested = Signal()
+    """signals the app for closure request"""
 
     def __init__(
             self,
@@ -19,12 +24,14 @@ class Dashboard(QWidget):
         super().__init__(parent)
         self.data_service = data_service
         self.columns = max(1, columns)
-        self._gauges: dict[str, GaugeWidget] = {}
+        self._gauges: dict[UUID, GaugeWidget] = {}
         
         self.fonts: FontDB = fonts
 
         self.grid = QGridLayout(self)
         self._build_gauges()
+        
+        self._allow_close = False
 
         self._timer = QTimer(self)
         self._timer.setInterval(ui_refresh_time)
@@ -34,7 +41,7 @@ class Dashboard(QWidget):
     def _build_gauges(self) -> None:
 
         ## large gauges
-        db = self.data_service.dash_items
+        db = self.data_service.board
         sm = db.speedometer.spec
         speedometer_gauge = GaugeWidget(
             sensor_id=sm.id,
@@ -77,18 +84,19 @@ class Dashboard(QWidget):
             ok = getattr(reading, "status", SensorStatus.OK) == SensorStatus.OK
             gauge.set_value(reading.value, ok=ok)
 
-    # ── BLE nav slots (invoked from AppUI via QMetaObject.invokeMethod) ───────
+    def show(self) -> None:
+        info("Showing Dashboard", __name__)
+        super().show()
 
-    @Slot()
-    def _on_nav_received(self) -> None:
-        """Called when Android sends a navigation instruction over BLE.
-        Extend this slot to display turn-by-turn instructions on the dashboard.
-        """
-        pass
+    def attach_close_evt(self, evt: Callable):
+        self._closeRequested.connect(evt)
 
-    @Slot()
-    def _on_nav_cleared(self) -> None:
-        """Called when the BLE central disconnects (nav state cleared).
-        Extend this slot to hide any navigation overlay on the dashboard.
-        """
-        pass
+    def closeEvent(self, event):
+        if self._allow_close:
+            event.accept()
+        else:
+            event.ignore()
+            self._closeRequested.emit()
+
+    def allow_close(self):
+        self._allow_close = True

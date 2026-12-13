@@ -16,12 +16,13 @@ class UUID(str, Enum):
     TURN_INDICATOR = f"4f0a0013{_UUID_SUFFIX}"
     
     NAV_WRITE      = f"4f0a0020{_UUID_SUFFIX}"
+
 class DBUS:
-    BLUEZ_SERVICE_NAME   = "org.bluez"
+    BLUEZ_SERVICE        = "org.bluez"
     GATT_MANAGER_IFACE   = "org.bluez.GattManager1"
     LE_ADV_MANAGER_IFACE = "org.bluez.LEAdvertisingManager1"
-    OM_IFACE        = "org.freedesktop.DBus.ObjectManager"
-    PROP_IFACE      = "org.freedesktop.DBus.Properties"
+    OM_IFACE             = "org.freedesktop.DBus.ObjectManager"
+    PROP_IFACE           = "org.freedesktop.DBus.Properties"
     GATT_SERVICE_IFACE   = "org.bluez.GattService1"
     GATT_CHRC_IFACE      = "org.bluez.GattCharacteristic1"
     LE_ADV_IFACE         = "org.bluez.LEAdvertisement1"
