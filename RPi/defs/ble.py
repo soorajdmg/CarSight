@@ -19,15 +19,29 @@ class UUID(str, Enum):
 
 class DBUS:
     BLUEZ_SERVICE        = "org.bluez"
-    GATT_MANAGER_IFACE   = "org.bluez.GattManager1"
-    LE_ADV_MANAGER_IFACE = "org.bluez.LEAdvertisingManager1"
-    OM_IFACE             = "org.freedesktop.DBus.ObjectManager"
-    PROP_IFACE           = "org.freedesktop.DBus.Properties"
-    GATT_SERVICE_IFACE   = "org.bluez.GattService1"
-    GATT_CHRC_IFACE      = "org.bluez.GattCharacteristic1"
-    LE_ADV_IFACE         = "org.bluez.LEAdvertisement1"
+    GATT_MANAGER_IF   = "org.bluez.GattManager1"
+    LE_ADV_MANAGER_IF = "org.bluez.LEAdvertisingManager1"
+    OM_IF             = "org.freedesktop.DBus.ObjectManager"
+    PROP_IF           = "org.freedesktop.DBus.Properties"
+    GATT_SERVICE_IF   = "org.bluez.GattService1"
+    GATT_CHRC_IF      = "org.bluez.GattCharacteristic1"
+    LE_ADV_IF         = "org.bluez.LEAdvertisement1"
+    LE_DEV_IF         = "org.bluez.Device1"
 
 class BLE:
     APP_PATH     = "/com/carsight"
     SERVICE_PATH = "/com/carsight/service0"
     ADV_PATH     = "/com/carsight/advertisement0"
+
+DEFAULT_ADAPTER = "/org/bluez/hci0"
+
+SENSOR_NAME = {
+    UUID.FUEL: "fuel",
+    UUID.SPEEDOMETER: "speedometer",
+    UUID.TURN_INDICATOR: "turn_indicator",
+}
+
+BLUEZ_RULES = (
+    "type='signal',sender='org.bluez',interface='org.freedesktop.DBus.Properties',member='PropertiesChanged'",
+    "type='signal',sender='org.bluez',interface='org.freedesktop.DBus.ObjectManager',member='InterfacesRemoved'",
+)

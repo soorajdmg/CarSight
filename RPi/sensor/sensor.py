@@ -1,4 +1,4 @@
-from time import time_ns
+from time import time_ns, monotonic
 from adafruit_ads1x15 import AnalogIn, ads1x15
 
 from .mock import MockADC
@@ -32,22 +32,15 @@ class Sensor:
         )
 
 
-class FaultySensor(Sensor):
-    """For handling all nasty cases like failed to detect sensor, etc"""
-    def __init__(self, spec: SensorSpec) -> None:
-        super().__init__(spec, MockADC(pin=-1, min= spec.min, max=spec.max))
-
-
-
 SENS_SPECS: dict[UUID, SensorSpec] = {
-    UUID.SPEEDOMETER: SensorSpec(UUID.SPEEDOMETER, "Speedometer", "km/h", 0, 180, ads1x15.Pin.A0),
-    UUID.FUEL       : SensorSpec(UUID.FUEL       , "Fuel Level" , "L"   , 0, 10 , ads1x15.Pin.A1),
+    UUID.SPEEDOMETER   : SensorSpec(UUID.SPEEDOMETER   , "Speedometer"   , "km/h" , 0 , 180, ads1x15.Pin.A0),
+    UUID.FUEL          : SensorSpec(UUID.FUEL          , "Fuel Level"    , "L"    , 0 , 10 , ads1x15.Pin.A1),
+    UUID.TURN_INDICATOR: SensorSpec(UUID.TURN_INDICATOR, "Turn Indicator", "state", -1, 1  , ads1x15.Pin.A2),
 }
 """List of spec of all Sensors"""
 
 
 """List of all Sensors"""
-
 SENSOR_SPEEDOMETER = Sensor(
     SENS_SPECS[UUID.SPEEDOMETER],
     MockADC(SENS_SPECS[UUID.SPEEDOMETER].pin,
@@ -63,4 +56,27 @@ SENSOR_FUEL = Sensor(
         SENS_SPECS[UUID.FUEL].max,
         error_prob=0
     )
+)
+
+def _simulated_turn_indicator() -> int:
+    """Repeat: left for 2 s, off for 4 s, right for 2 s, off for 4 s."""
+    phase = monotonic() % 12.0
+    if phase < 2.0:
+        return -1
+    if phase < 6.0:
+        return 0
+    if phase < 8.0:
+        return 1
+    return 0
+
+
+SENSOR_TURN_INDICATOR = Sensor(
+    SENS_SPECS[UUID.TURN_INDICATOR],
+    MockADC(
+        SENS_SPECS[UUID.TURN_INDICATOR].pin,
+        SENS_SPECS[UUID.TURN_INDICATOR].min,
+        SENS_SPECS[UUID.TURN_INDICATOR].max,
+        error_prob=0,
+        value_fx=_simulated_turn_indicator,
+    ),
 )

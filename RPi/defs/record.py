@@ -6,15 +6,7 @@ from .ble import UUID
 
 @dataclass(frozen=True)
 class Record:
-    """
-    A single sensor record (immutable)
-    
-    Attributes:
-        sensor_id: ID of source sensor
-        value: value of reading
-        timestamp_ns: measurement time
-        status: specifies validity of measurement
-    """
+    """A single immutable data record."""
     sensor_id: UUID
     value: Any
     timestamp_ns: int
@@ -23,9 +15,6 @@ class Record:
 
 @dataclass(frozen=True)
 class NumericRecord(Record):
-    """
-    A single numeric record (immutable)
-    """
     value: float
 
 
@@ -34,24 +23,33 @@ class ManeuverType(str, Enum):
     STRAIGHT = "straight"
     LEFT = "left"
     RIGHT = "right"
-    SLIGHTLEFT = "slight_left"
-    SLIGHTRIGHT = "slight_right"
-    UTURN = "uturn"
+    SLIGHTLEFT = "slightLeft"
+    SLIGHTRIGHT = "slightRight"
+    UTURN = "uTurn"
     ROUNDABOUT = "roundabout"
     ARRIVE = "arrive"
 
+MANEUVER_MAP: dict[str, ManeuverType] = {
+    "clear": ManeuverType.CLEAR,
+    "straight": ManeuverType.STRAIGHT,
+    "left": ManeuverType.LEFT,
+    "right": ManeuverType.RIGHT,
+    "slightLeft": ManeuverType.SLIGHTLEFT,
+    "slightRight": ManeuverType.SLIGHTRIGHT,
+    "uTurn": ManeuverType.UTURN,
+    "roundabout": ManeuverType.ROUNDABOUT,
+    "arrive": ManeuverType.ARRIVE,
+}
+
+@dataclass(frozen=True)
 class Maneuver:
     type: ManeuverType
     dist: float
     dist_unit: str
-    sensor_id: UUID
-    timestamp_ns: int
+    timestamp_ns: int = 0
     status: SensorStatus = SensorStatus.OK
 
 
 @dataclass(frozen=True)
 class NavRecord(Record):
-    """
-    A single navigation record (immutable)
-    """
     value: Maneuver

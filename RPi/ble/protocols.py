@@ -7,7 +7,7 @@ with this, the manager creation will need to be cast to specifc class:
 """
 
 from dbus_next.signature import Variant
-from typing import Protocol
+from typing import Protocol, Any
 
 class GattManager(Protocol):
     async def call_register_application(
@@ -37,3 +37,6 @@ class AdvertisingManager(Protocol):
         advertisement: str,
     ) -> None:
         ...
+
+class ObjectManager(Protocol):
+    async def call_get_managed_objects(self) -> dict[str, dict[str, dict[str, Any]]]: ...

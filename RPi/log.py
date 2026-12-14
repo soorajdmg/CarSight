@@ -1,13 +1,21 @@
 
 DEBUG_PRINT = True
+B = "\033[34m"
+C = "\033[0m"
+U = "\033[1m"
+Y = "\033[33m"
+R = "\033[31m"
+def fmt(f:str, m:str):
+    if f == "": return ":"
+    elif m =="": return f"{U}{'/'.join(f.split("."))}.py{C}"
+    return f"{U}{'/'.join(f.split("."))}.py@{m}{C}"
+    
 
-fmt = lambda x: f"{'- ' if len(x) > 0 else ""}{'.'.join(x)}"
+def info(msg, filep="", meth=""):
+    if DEBUG_PRINT: print(f"{B}INFO {fmt(filep, meth)} {B}{msg}{C}")
 
-def info(msg, *args):
-    if DEBUG_PRINT: print(f"\033[34mINFO {fmt(args)}: {msg}\033[0m")
+def warn(msg, filep="", meth=""):
+    if DEBUG_PRINT: print(f"{Y}WARN {fmt(filep, meth)} {Y}{msg}{C}")
 
-def warn(msg, *args):
-    if DEBUG_PRINT: print(f"\033[33mWARN {fmt(args)}: {msg}\033[0m")
-
-def exception(msg, *args):
-    if DEBUG_PRINT: print(f"\033[31mEXCP {fmt(args)}: {msg}\033[0m")
+def exception(msg, filep="", meth=""):
+    if DEBUG_PRINT: print(f"{R}EXCP {fmt(filep, meth)} {R}{msg}{C}")

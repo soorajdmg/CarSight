@@ -4,7 +4,8 @@ from dbus_next.signature import Variant
 from dbus_next.constants import PropertyAccess
 from dbus_next.service import ServiceInterface, method, dbus_property
 
-from defs import UUID
+from defs import UUID, SENSOR_NAME, MANEUVER_MAP
+from data_service import DataService
 from log import *
 from .codec import decode_json
 
@@ -36,13 +37,13 @@ class SensorIf(ServiceInterface):
         super().__init__("org.bluez.GattCharacteristic1")
         self.path = path
         self.service_path = service_path
-        self.sensor_uuid = sensor_uuid.value
+        self.sensor_uuid = sensor_uuid
         self._value = b"{}"
         self.notifying = False
     
     @dbus_property(access=PropertyAccess.READ)
     def UUID(self) -> "s": # type: ignore
-        return self.sensor_uuid
+        return self.sensor_uuid.value
     
     @dbus_property(access=PropertyAccess.READ)
     def Service(self) -> "o": # type: ignore
@@ -70,7 +71,7 @@ class SensorIf(ServiceInterface):
         self.emit_properties_changed({
             "Notifying": True,
         })
-        info(f"Client subscribed: {self.sensor_uuid}", __name__, "SensorIf", "StartNotify")
+        info(f"Client subscribed: {SENSOR_NAME.get(self.sensor_uuid, "")}", __name__, "SensorIf@StartNotify")
     @method()
     def StopNotify(self):
         if not self.notifying:
@@ -79,7 +80,7 @@ class SensorIf(ServiceInterface):
         self.emit_properties_changed({
             "Notifying": False,
         })
-        info(f"Client unsubscribed: {self.sensor_uuid}", __name__, "SensorIf", "StopNotify")
+        info(f"Client unsubscribed: {SENSOR_NAME.get(self.sensor_uuid, "")}", __name__, "SensorIf@StopNotify")
     def update(self, payload: bytes):
         if payload == self._value:
             return
@@ -94,7 +95,7 @@ class NavIf(ServiceInterface):
         self,
         path: str,
         service_path: str,
-        data_service,
+        data_service: DataService,
     ):
         super().__init__("org.bluez.GattCharacteristic1")
         self.path = path
@@ -116,51 +117,44 @@ class NavIf(ServiceInterface):
     @dbus_property(access=PropertyAccess.READ)
     def Notifying(self) -> "b": # type: ignore
         return False
+    
     @method()
     def WriteValue(self,value: "ay", options: "a{sv}"): # type: ignore
         try:
             payload = decode_json(bytes(value))
-            self.process_navigation(payload)
+            if payload is None:
+                warn("Not writing nav", __name__, "NavIf@WriteValue")
+            else:
+                self.process_navigation(payload)
         except (ValueError, TypeError, KeyError) as exc:
-            warn(f"Invalid navigation command: {exc}", __name__, "NavIf", "WriteValue")
+            warn(f"Invalid navigation command: {exc}", __name__, "NavIf@WriteValue")
             # BlueZ returns a D-Bus method error to the client.
             from dbus_next.errors import DBusError
             raise DBusError(
                 "org.bluez.Error.InvalidValueLength",
                 str(exc),
             )
+    
     def process_navigation(self, payload: dict):
-        maneuver = payload.get("maneuver")
+        maneuver = MANEUVER_MAP.get(payload.get("maneuver", ""))
         distance_m = payload.get("distance_m")
-        allowed_maneuvers = {
-            "clear",
-            "straight",
-            "left",
-            "right",
-            "slightLeft",
-            "slightRight",
-            "uTurn",
-            "roundabout",
-            "arrive",
-        }
-        if maneuver not in allowed_maneuvers:
-            raise ValueError("Unknown maneuver")
+        if maneuver is None:
+            warn("Unknown maneuver", __name__, "NavIf@process_navigation")
+            return
         if (
-            isinstance(distance_m, bool)
-            or not isinstance(distance_m, (int, float))
+            not isinstance(distance_m, (int, float))
             or not math.isfinite(distance_m)
             or distance_m < 0
         ):
-            raise ValueError("Invalid distance_m")
+            warn("Invalid distance_m", __name__, "NavIf@process_navigation")
+            return
         distance_m = float(distance_m)
-        if distance_m > 10_000_000:
-            raise ValueError("Distance is too large")
-        # Update DataService.
+
         self.data_service.update_navigation(
             maneuver=maneuver,
             distance_m=distance_m,
         )
-        info(f"Navigation updated: {maneuver}, {distance_m} m", __name__, "NavIf", "process_navigation")
+        info(f"Navigation updated: {maneuver}, {distance_m} m", __name__, "NavIf@process_navigation")
 
 class AdvIf(ServiceInterface):
     def __init__(self, path: str):
@@ -190,7 +184,7 @@ class AdvIf(ServiceInterface):
     
     @method()
     def Release(self):
-        info("Advertisement released", __name__, "AdvIF.Release")
+        info("Advertisement released", __name__, "AdvIF@Release")
 
 class AppIf(ServiceInterface):
     """D-Bus Object Manager"""

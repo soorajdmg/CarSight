@@ -1,6 +1,6 @@
 from typing import Callable
 from PySide6.QtCore import QTimer, Signal
-from PySide6.QtWidgets import QGridLayout, QWidget
+from PySide6.QtWidgets import QGridLayout, QLabel, QWidget
 
 from defs import FontDB, SensorStatus, UUID
 from data_service import DataService
@@ -25,6 +25,9 @@ class Dashboard(QWidget):
         self.data_service = data_service
         self.columns = max(1, columns)
         self._gauges: dict[UUID, GaugeWidget] = {}
+        self._nav_label = QLabel(self)
+        self._connection_label = QLabel(self)
+        self._turn_label = QLabel(self)
         
         self.fonts: FontDB = fonts
 
@@ -66,23 +69,82 @@ class Dashboard(QWidget):
         )
         self._gauges.update({fl.id: fuel_gauge})
 
-        ## side gauges
+        self.grid.addWidget(speedometer_gauge, 0, 0)
+        self.grid.addWidget(fuel_gauge, 0, 1)
 
-        ## nav bar
+        card_style = """
+            QLabel {
+                background-color: #11151d;
+                color: #e5e7eb;
+                border: 1px solid #2c3342;
+                border-radius: 10px;
+                padding: 12px;
+                font-size: 16px;
+                font-weight: 600;
+            }
+        """
+        for label in (self._nav_label, self._connection_label, self._turn_label):
+            label.setMinimumHeight(64)
+            label.setStyleSheet(card_style)
+            label.setWordWrap(True)
 
-        ## indicators
+        self._nav_label.setText("NAVIGATION\nNo instruction")
+        self._connection_label.setText("PHONE\nDisconnected")
+        self._turn_label.setText("TURN INDICATOR\nOFF")
 
-        self.grid.addWidget(speedometer_gauge, 1, 1)
-        self.grid.addWidget(fuel_gauge, 1, 2)
+        self.grid.addWidget(self._nav_label, 1, 0, 1, 2)
+        self.grid.addWidget(self._connection_label, 2, 0)
+        self.grid.addWidget(self._turn_label, 2, 1)
+        self.grid.setColumnStretch(0, 1)
+        self.grid.setColumnStretch(1, 1)
 
     def refresh(self) -> None:
-        snapshot = self.data_service.get_sensor_snapshot()
+        snapshot = self.data_service.get_data_snapshot()
         for sensor_id, gauge in self._gauges.items():
             reading = snapshot.get(sensor_id)
             if reading is None:
                 continue
             ok = getattr(reading, "status", SensorStatus.OK) == SensorStatus.OK
             gauge.set_value(reading.value, ok=ok)
+
+        # Navigation instruction received from the phone over the NAV_WRITE GATT characteristic.
+        nav_record = snapshot.get(UUID.NAV_WRITE)
+        if nav_record is not None and getattr(nav_record, "value", None) is not None:
+            maneuver = nav_record.value
+            maneuver_name = maneuver.type.value.replace("_", " ").upper()
+            if maneuver.type.value == "clear":
+                nav_text = "NAVIGATION\nNo active instruction"
+            else:
+                nav_text = f"NAVIGATION\n{maneuver_name}  •  {maneuver.dist:.0f} {maneuver.dist_unit}"
+            self._nav_label.setText(nav_text)
+
+        # STATUS is true whenever at least one phone is connected to this BLE peripheral.
+        connection_record = snapshot.get(UUID.STATUS)
+        connected = bool(connection_record.value) if connection_record is not None else False
+        self._connection_label.setText(
+            "PHONE\nConnected" if connected else "PHONE\nDisconnected"
+        )
+        self._connection_label.setStyleSheet(
+            "QLabel { background-color: #11151d; color: "
+            + ("#22c55e" if connected else "#f87171")
+            + "; border: 1px solid #2c3342; border-radius: 10px; padding: 12px; font-size: 16px; font-weight: 600; }"
+        )
+
+        turn_record = snapshot.get(UUID.TURN_INDICATOR)
+        try:
+            if turn_record is None or turn_record.status != SensorStatus.OK:
+                turn_value = 0
+            else:
+                turn_value = int(round(float(turn_record.value)))
+        except (TypeError, ValueError, OverflowError):
+            turn_value = 0
+        turn_text = {-1: "LEFT  ←", 0: "OFF", 1: "RIGHT  →"}.get(turn_value, "UNKNOWN")
+        self._turn_label.setText(f"TURN INDICATOR\n{turn_text}")
+        turn_color = "#facc15" if turn_value else "#9ca3af"
+        self._turn_label.setStyleSheet(
+            "QLabel { background-color: #11151d; color: " + turn_color
+            + "; border: 1px solid #2c3342; border-radius: 10px; padding: 12px; font-size: 16px; font-weight: 600; }"
+        )
 
     def show(self) -> None:
         info("Showing Dashboard", __name__)
