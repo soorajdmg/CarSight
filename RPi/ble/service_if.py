@@ -136,25 +136,25 @@ class NavIf(ServiceInterface):
             )
     
     def process_navigation(self, payload: dict):
-        maneuver = MANEUVER_MAP.get(payload.get("maneuver", ""))
-        distance_m = payload.get("distance_m")
+        maneuver = MANEUVER_MAP.get(payload.get("man", ""))
+        dist_m = payload.get("dist_m")
         if maneuver is None:
             warn("Unknown maneuver", __name__, "NavIf@process_navigation")
             return
         if (
-            not isinstance(distance_m, (int, float))
-            or not math.isfinite(distance_m)
-            or distance_m < 0
+            not isinstance(dist_m, (int, float))
+            or not math.isfinite(dist_m)
+            or dist_m < 0
         ):
-            warn("Invalid distance_m", __name__, "NavIf@process_navigation")
+            warn("Invalid dist_m", __name__, "NavIf@process_navigation")
             return
-        distance_m = float(distance_m)
+        dist_m = float(dist_m)
 
         self.data_service.update_navigation(
             maneuver=maneuver,
-            distance_m=distance_m,
+            dist_m=dist_m,
         )
-        info(f"Navigation updated: {maneuver}, {distance_m} m", __name__, "NavIf@process_navigation")
+        info(f"Navigation updated: {maneuver}, {dist_m} m", __name__, "NavIf@process_navigation")
 
 class AdvIf(ServiceInterface):
     def __init__(self, path: str):

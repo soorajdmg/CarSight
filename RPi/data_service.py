@@ -105,14 +105,14 @@ class DataService:
         with self._lock:
             return dict(self._store)
 
-    def update_navigation(self, maneuver: ManeuverType, distance_m: float) -> None:
+    def update_navigation(self, maneuver: ManeuverType, dist_m: float) -> None:
         """Store the latest navigation instruction received over BLE."""
         now = time_ns()
         record = NavRecord(
             sensor_id=UUID.NAV_WRITE,
             value=Maneuver(
                 type=maneuver,
-                dist=float(distance_m),
+                dist=float(dist_m),
                 dist_unit="m",
             ),
             timestamp_ns=now,

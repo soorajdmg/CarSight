@@ -6,10 +6,10 @@ def serialize_record(record: Record) -> bytes:
     Serialize a Record into a JSON byte sequence.
     """
     payload = {
-        "sensor_id": record.sensor_id.value,
+        "sid": record.sensor_id.value,
         "value": record.value,
-        "timestamp_ns": record.timestamp_ns,
-        "status": record.status.value,
+        "ts_ns": record.timestamp_ns,
+        "stat": record.status.value,
     }
     return json.dumps(
         payload,
