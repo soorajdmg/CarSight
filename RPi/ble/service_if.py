@@ -4,7 +4,7 @@ from dbus_next.signature import Variant
 from dbus_next.constants import PropertyAccess
 from dbus_next.service import ServiceInterface, method, dbus_property
 
-from defs import UUID, SENSOR_NAME, MANEUVER_MAP
+from defs import UUID, SENSOR_NAME, MANEUVER_MAP, APP_NAME
 from data_service import DataService
 from log import *
 from .codec import decode_json
@@ -172,7 +172,7 @@ class AdvIf(ServiceInterface):
     
     @dbus_property(access=PropertyAccess.READ)
     def LocalName(self) -> "s": # type: ignore
-        return "SensorBoard"
+        return APP_NAME
     
     @dbus_property(access=PropertyAccess.READWRITE)
     def TxPower(self) -> 'n':  # type: ignore
