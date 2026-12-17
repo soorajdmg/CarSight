@@ -1,20 +1,11 @@
 from pathlib import Path
 
-from PySide6.QtWidgets import QApplication
 from PySide6.QtGui import QFontDatabase
 
 from data_service import DataService
 from defs import FontDB
 from .dashboard import Dashboard
 from log import *
-
-dials = {
-    "speedometer": "Gaugemain",
-    "RPM": "Gaugemain",
-    "fuel": "rightside-semicricle",
-    "indicator": "left_small",
-    "nav": "center-toast",
-}
 
 class AppUI:
     """Application instance. It handles all ui states, as well as uses """

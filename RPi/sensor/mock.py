@@ -12,7 +12,7 @@ class MockADC:
             min: float,
             max: float,
             error_prob: float=0,
-            value_fx: Callable[[], int] | None = None,
+            value_fx: Callable[[], float] | None = None,
         ) -> None:
         """initiazlizes MockADC
 
@@ -28,11 +28,11 @@ class MockADC:
         self._min = min
         self._max = max
         self.error_prob = error_prob
-        self._value_fx: Callable[[], int] = value_fx if value_fx else self._default_random
+        self._value_fx: Callable[[], float] = value_fx if value_fx else self._default_random
         self._randseed = random.randint(0, 100)
     
     @property
-    def value(self) -> int:
+    def value(self) -> float:
         return self._value_fx()
 
     def _default_random(self) -> int:

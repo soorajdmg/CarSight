@@ -1,7 +1,7 @@
 import threading
 
 from time import time_ns
-from sensor.sensor import Sensor, SENSOR_SPEEDOMETER, SENSOR_FUEL, SENSOR_TURN_INDICATOR
+from sensor.sensor import Sensor, SENSOR_SPEEDOMETER, SENSOR_FUEL, SENSOR_TURN_INDICATOR, SENSOR_ENGINE
 from defs import Record, Maneuver, ManeuverType, NavRecord, SensorStatus, UUID
 from log import *
 
@@ -17,6 +17,7 @@ class DashboardItems:
         """Initializes dashboard items"""
         self.speedometer = SENSOR_SPEEDOMETER
         self.fuel = SENSOR_FUEL
+        self.engine = SENSOR_ENGINE
         self.turnIndicator = SENSOR_TURN_INDICATOR
         self.navigation = Maneuver(
             type=ManeuverType.CLEAR, dist=0.0, dist_unit="m", timestamp_ns=time_ns()
@@ -28,6 +29,7 @@ class DashboardItems:
         readings: list[Record] = [
             self.speedometer.read(),
             self.fuel.read(),
+            self.engine.read(),
             self.turnIndicator.read(),
         ]
 
@@ -37,6 +39,7 @@ class DashboardItems:
         return [
             self.speedometer,
             self.fuel,
+            self.engine,
             self.turnIndicator,
             self.navigation
         ]

@@ -10,15 +10,16 @@ class UUID(str, Enum):
     SERVICE        = f"4f0a0000{_UUID_SUFFIX}"
     TELEMETRY      = f"4f0a0001{_UUID_SUFFIX}"
 
-    FUEL           = f"4f0a0010{_UUID_SUFFIX}"
-    STATUS         = f"4f0a0011{_UUID_SUFFIX}"
-    SPEEDOMETER    = f"4f0a0012{_UUID_SUFFIX}"
-    TURN_INDICATOR = f"4f0a0013{_UUID_SUFFIX}"
+    FUEL           = f"4f0a0100{_UUID_SUFFIX}"
+    STATUS         = f"4f0a0101{_UUID_SUFFIX}"
+    SPEEDOMETER    = f"4f0a0102{_UUID_SUFFIX}"
+    ENGINE         = f"4f0a0104{_UUID_SUFFIX}"
+    TURN_INDICATOR = f"4f0a0110{_UUID_SUFFIX}"
     
-    NAV_WRITE      = f"4f0a0020{_UUID_SUFFIX}"
+    NAV_WRITE      = f"4f0a0200{_UUID_SUFFIX}"
 
 class DBUS:
-    BLUEZ_SERVICE        = "org.bluez"
+    BLUEZ_SERVICE     = "org.bluez"
     GATT_MANAGER_IF   = "org.bluez.GattManager1"
     LE_ADV_MANAGER_IF = "org.bluez.LEAdvertisingManager1"
     OM_IF             = "org.freedesktop.DBus.ObjectManager"

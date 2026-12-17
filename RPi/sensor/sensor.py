@@ -36,6 +36,7 @@ SENS_SPECS: dict[UUID, SensorSpec] = {
     UUID.SPEEDOMETER   : SensorSpec(UUID.SPEEDOMETER   , "Speedometer"   , "km/h" , 0 , 180, ads1x15.Pin.A0),
     UUID.FUEL          : SensorSpec(UUID.FUEL          , "Fuel Level"    , "L"    , 0 , 10 , ads1x15.Pin.A1),
     UUID.TURN_INDICATOR: SensorSpec(UUID.TURN_INDICATOR, "Turn Indicator", "state", -1, 1  , ads1x15.Pin.A2),
+    UUID.ENGINE        : SensorSpec(UUID.ENGINE        , "Engine"        , "RPM"  , 0 , 10000, ads1x15.Pin.A3),
 }
 """List of spec of all Sensors"""
 
@@ -49,6 +50,18 @@ SENSOR_SPEEDOMETER = Sensor(
         error_prob=0
     )
 )
+
+SENSOR_ENGINE = Sensor(
+    SENS_SPECS[UUID.ENGINE],
+    MockADC(SENS_SPECS[UUID.ENGINE].pin,
+        SENS_SPECS[UUID.ENGINE].min,
+        SENS_SPECS[UUID.ENGINE].max,
+        error_prob=0,
+        value_fx=lambda *_ : SENSOR_SPEEDOMETER.read().value / 
+            SENSOR_SPEEDOMETER.spec.max * SENS_SPECS[UUID.ENGINE].max
+    )
+)
+
 SENSOR_FUEL = Sensor(
     SENS_SPECS[UUID.FUEL],
     MockADC(SENS_SPECS[UUID.FUEL].pin,
