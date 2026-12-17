@@ -12,6 +12,7 @@ class UUID(str, Enum):
 
     FUEL           = f"4f0a0100{_UUID_SUFFIX}"
     STATUS         = f"4f0a0101{_UUID_SUFFIX}"
+    DEVICE_NAME    = f"4f0a0103{_UUID_SUFFIX}"
     SPEEDOMETER    = f"4f0a0102{_UUID_SUFFIX}"
     ENGINE         = f"4f0a0104{_UUID_SUFFIX}"
     TURN_INDICATOR = f"4f0a0110{_UUID_SUFFIX}"
@@ -39,6 +40,7 @@ DEFAULT_ADAPTER = "/org/bluez/hci0"
 SENSOR_NAME = {
     UUID.FUEL: "fuel",
     UUID.SPEEDOMETER: "speedometer",
+    UUID.ENGINE: "engine",
     UUID.TURN_INDICATOR: "turn_indicator",
 }
 

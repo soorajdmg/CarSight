@@ -35,6 +35,8 @@ class BLEServer:
         self._gatt_registered = False
         self._advertisement_registered = False
         self._connected_devices: set[str] = set()
+        self._connected_device_names: dict[str, str] = {}
+        self._connection_order: list[str] = []
         self.bus: MessageBus | None = None
         info("Initialized BLE service", __name__, "__init__")
 
@@ -53,7 +55,7 @@ class BLEServer:
             self.objects[path] = chara
         
         # Navigation characteristic.
-        nav_path = BLE.SERVICE_PATH + "/char3"
+        nav_path = BLE.SERVICE_PATH + "/charnav"
         navigation = NavIf(nav_path, BLE.SERVICE_PATH, self.data_service)
         self.gatt_svc.characteristics.append(nav_path)
         self.objects[nav_path] = navigation
@@ -160,13 +162,70 @@ class BLEServer:
             except Exception as exc:
                 warn(f"Could not remove D-Bus signal match: {exc}", __name__)
 
-    def _set_connected_devices(self, devices: set[str]) -> None:
-        self._connected_devices = devices
-        self.data_service.set_device_connected(bool(devices))
-        info(f"BLE connected devices: {len(devices)}", __name__)
+    @staticmethod
+    def _variant_value(value):
+        """Unwrap dbus-next Variant values while accepting plain values in tests."""
+        return getattr(value, "value", value)
+
+    @classmethod
+    def _friendly_name(cls, properties: dict) -> str:
+        """Prefer BlueZ Alias (user-friendly name), then remote Name."""
+        alias = cls._variant_value(properties.get("Alias"))
+        name = cls._variant_value(properties.get("Name"))
+        return str(alias or name or "").strip()
+
+    def _publish_connected_device(self) -> None:
+        """Publish the most recently connected still-connected device to DataService."""
+        active_path = next(
+            (path for path in reversed(self._connection_order)
+             if path in self._connected_devices),
+            None,
+        )
+        if active_path is None:
+            self.data_service.set_connected_device(False)
+            return
+
+        name = self._connected_device_names.get(active_path, "")
+        if not name:
+            # A BlueZ object path ends in the device address; do not mistake it
+            # for a friendly name. The UI can display a neutral fallback.
+            name = "Unknown device"
+        self.data_service.set_connected_device(True, name)
+
+    def _set_connected_devices(
+        self,
+        devices: set[str],
+        names: dict[str, str] | None = None,
+        preferred_path: str | None = None,
+    ) -> None:
+        previous = self._connected_devices
+        self._connected_devices = set(devices)
+
+        if names:
+            self._connected_device_names.update(
+                {path: name for path, name in names.items() if name}
+            )
+
+        # Preserve connection recency and append newly connected devices.
+        self._connection_order = [
+            path for path in self._connection_order if path in self._connected_devices
+        ]
+        for path in self._connected_devices - previous:
+            self._connection_order.append(path)
+        if preferred_path and preferred_path in self._connected_devices:
+            if preferred_path in self._connection_order:
+                self._connection_order.remove(preferred_path)
+            self._connection_order.append(preferred_path)
+
+        for path in list(self._connected_device_names):
+            if path not in self._connected_devices:
+                self._connected_device_names.pop(path, None)
+
+        self._publish_connected_device()
+        info(f"BLE connected devices: {len(self._connected_devices)}", __name__)
 
     async def _sync_connected_devices(self) -> None:
-        """Read existing BlueZ devices so a connection present at startup is not missed."""
+        """Read existing BlueZ devices and names so startup state is accurate."""
         if self.bus is None:
             return
         try:
@@ -176,26 +235,58 @@ class BLEServer:
                 proxy.get_interface(DBUS.OM_IF)
             )
             objects = await object_manager.call_get_managed_objects()
-            
-            connected = set()
+
+            connected: set[str] = set()
+            names: dict[str, str] = {}
             for path, interfaces in objects.items():
                 if not path.startswith(self.adapter + "/"):
                     continue
- 
+
                 device = interfaces.get(DBUS.LE_DEV_IF)
                 if device is None:
                     continue
- 
+
+                friendly_name = self._friendly_name(device)
+                if friendly_name:
+                    names[path] = friendly_name
+
                 value = device.get("Connected")
-                if value is not None and bool(getattr(value, "value", value)):
+                if value is not None and bool(self._variant_value(value)):
                     connected.add(path)
-            self._set_connected_devices(connected)
- 
+
+            # Deterministic startup ordering when more than one device is connected.
+            self._connection_order = sorted(connected)
+            self._connected_devices = set(connected)
+            self._connected_device_names.update(names)
+            self._publish_connected_device()
+
         except Exception as exc:
             warn(f"Could not read initial BLE connection state: {exc}", __name__)
-            self.data_service.set_device_connected(False)
+            self.data_service.set_connected_device(False)
 
-    # Callable[[Message], Optional[Union[Message, bool]]]
+    async def _refresh_device_properties(self, path: str) -> None:
+        """Fetch Alias/Name after a connection signal if BlueZ did not include them."""
+        if self.bus is None or path not in self._connected_devices:
+            return
+        try:
+            reply = await self.bus.call(Message(
+                destination=DBUS.BLUEZ_SERVICE,
+                path=path,
+                interface=DBUS.PROP_IF,
+                member="GetAll",
+                signature="s",
+                body=[DBUS.LE_DEV_IF],
+            ))
+            if reply is None or reply.message_type == MessageType.ERROR or not reply.body:
+                return
+            properties = reply.body[0]
+            name = self._friendly_name(properties)
+            if name and path in self._connected_devices:
+                self._connected_device_names[path] = name
+                self._publish_connected_device()
+        except Exception as exc:
+            warn(f"Could not retrieve BLE device name for {path}: {exc}", __name__)
+
     def _handle_ble_signal(self, message: Message) -> bool:
         if message.message_type != MessageType.SIGNAL:
             return False
@@ -208,17 +299,28 @@ class BLEServer:
             and len(message.body) >= 2
             and message.body[0] == DBUS.LE_DEV_IF
         ):
+            path = message.path
             changed = message.body[1]
-            info(f"Got signal {changed}", __name__)
+            info(f"Got BlueZ device properties: {changed}", __name__)
+
+            name = self._friendly_name(changed)
+            if name:
+                self._connected_device_names[path] = name
+                if path in self._connected_devices:
+                    self._publish_connected_device()
+
             connected_value = changed.get("Connected")
             if connected_value is not None:
-                connected = bool(getattr(connected_value, "value", connected_value))
+                connected = bool(self._variant_value(connected_value))
                 devices = set(self._connected_devices)
                 if connected:
-                    devices.add(message.path)
+                    devices.add(path)
+                    self._set_connected_devices(devices, preferred_path=path)
+                    # Name is not guaranteed to be part of Connected's changed properties.
+                    asyncio.create_task(self._refresh_device_properties(path))
                 else:
-                    devices.discard(message.path)
-                self._set_connected_devices(devices)
+                    devices.discard(path)
+                    self._set_connected_devices(devices)
 
         elif (
             message.interface == DBUS.OM_IF
@@ -228,7 +330,6 @@ class BLEServer:
             object_path, interfaces = message.body[0], message.body[1]
             if DBUS.LE_DEV_IF in interfaces and object_path in self._connected_devices:
                 devices = set(self._connected_devices)
-                info(f"Removing {devices}", __name__)
                 devices.discard(object_path)
                 self._set_connected_devices(devices)
 

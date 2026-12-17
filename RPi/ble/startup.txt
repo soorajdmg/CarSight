@@ -1,0 +1,4 @@
+sudo rfkill unblock bluetooth
+sudo hciconfig hci0 up
+sudo btmgmt name CarSight
+sudo btmgmt add-adv -c -g -n 1

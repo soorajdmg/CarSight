@@ -75,6 +75,12 @@ class DataService:
                 timestamp_ns=board.navigation.timestamp_ns,
                 status=SensorStatus.OK,
             ),
+            UUID.DEVICE_NAME: Record(
+                sensor_id=UUID.DEVICE_NAME,
+                value="",
+                timestamp_ns=time_ns(),
+                status=SensorStatus.OK,
+            ),
         }
         self._stop_event = threading.Event()
         self._thread = threading.Thread(target=self._poll_loop, name="DataService-Poller", daemon=False)
@@ -124,13 +130,34 @@ class DataService:
         with self._lock:
             self._store[UUID.NAV_WRITE] = record
 
-    def set_device_connected(self, connected: bool) -> None:
+    def set_connected_device(self, connected: bool, device_name: str | None = None) -> None:
+        """Update BLE connection state and the friendly name of the active device.
+
+        BLE-specific discovery stays in BLEServer; this service owns the
+        application state consumed by the UI. Both values are updated under
+        one lock so readers cannot observe mismatched connection/name state.
+        """
         now = time_ns()
+        name = (device_name or "").strip() if connected else ""
         with self._lock:
             self._store[UUID.STATUS] = Record(
-                sensor_id=UUID.STATUS, value=bool(connected),
-                timestamp_ns=now, status=SensorStatus.OK,
+                sensor_id=UUID.STATUS,
+                value=bool(connected),
+                timestamp_ns=now,
+                status=SensorStatus.OK,
             )
+            self._store[UUID.DEVICE_NAME] = Record(
+                sensor_id=UUID.DEVICE_NAME,
+                value=name,
+                timestamp_ns=now,
+                status=SensorStatus.OK,
+            )
+
+    def set_device_connected(self, connected: bool) -> None:
+        """Backward-compatible status-only update."""
+        current = self.get_data_snapshot().get(UUID.DEVICE_NAME)
+        name = current.value if current is not None else ""
+        self.set_connected_device(connected, name if connected else None)
 
     @property
     def sensor_list(self) -> list[Sensor|Maneuver]:

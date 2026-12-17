@@ -71,8 +71,9 @@ class Dashboard(QWidget):
         )
         self._gauges.update({fl.id: fuel_gauge})
 
-        self.grid.addWidget(speedometer_gauge, 0, 0)
-        self.grid.addWidget(fuel_gauge, 0, 1)
+        self.grid.addWidget(self._connection_label, 0, 0, 1, 2)
+        self.grid.addWidget(speedometer_gauge, 1, 0)
+        self.grid.addWidget(fuel_gauge, 1, 1)
 
         card_style = """
             QLabel {
@@ -91,12 +92,11 @@ class Dashboard(QWidget):
             label.setWordWrap(True)
 
         self._nav_label.setText("NAVIGATION\nNo instruction")
-        self._connection_label.setText("PHONE\nDisconnected")
+        self._connection_label.setText("PHONE DISCONNECTED")
         self._turn_label.setText("TURN INDICATOR\nOFF")
 
-        self.grid.addWidget(self._nav_label, 1, 0, 1, 2)
-        self.grid.addWidget(self._connection_label, 2, 0)
-        self.grid.addWidget(self._turn_label, 2, 1)
+        self.grid.addWidget(self._nav_label, 2, 0, 1, 2)
+        self.grid.addWidget(self._turn_label, 3, 0, 1, 2)
         self.grid.setColumnStretch(0, 1)
         self.grid.setColumnStretch(1, 1)
 
@@ -120,16 +120,21 @@ class Dashboard(QWidget):
                 nav_text = f"NAVIGATION\n{maneuver_name}  •  {maneuver.dist:.0f} {maneuver.dist_unit}"
             self._nav_label.setText(nav_text)
 
-        # STATUS is true whenever at least one phone is connected to this BLE peripheral.
+        # Connection status and friendly device name are owned by DataService.
         connection_record = snapshot.get(UUID.STATUS)
+        name_record = snapshot.get(UUID.DEVICE_NAME)
         connected = bool(connection_record.value) if connection_record is not None else False
-        self._connection_label.setText(
-            "PHONE\nConnected" if connected else "PHONE\nDisconnected"
-        )
+        device_name = str(name_record.value).strip() if name_record is not None else ""
+        if connected:
+            display_name = device_name or "Unknown device"
+            connection_text = f"CONNECTED  •  {display_name}"
+        else:
+            connection_text = "PHONE DISCONNECTED"
+        self._connection_label.setText(connection_text)
         self._connection_label.setStyleSheet(
             "QLabel { background-color: #11151d; color: "
             + ("#22c55e" if connected else "#f87171")
-            + "; border: 1px solid #2c3342; border-radius: 10px; padding: 12px; font-size: 16px; font-weight: 600; }"
+            + "; border: 1px solid #2c3342; border-radius: 10px; padding: 12px; font-size: 18px; font-weight: 600; }"
         )
 
         turn_record = snapshot.get(UUID.TURN_INDICATOR)
