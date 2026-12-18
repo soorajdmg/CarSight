@@ -1,9 +1,15 @@
 from time import time_ns, monotonic
+
+import board
+import busio
+import adafruit_ads1x15.ads1115 as ADS
 from adafruit_ads1x15 import AnalogIn, ads1x15
 
 from .mock import MockADC
 from defs import NumericRecord, SensorSpec, SensorStatus, UUID
 
+i2c = busio.I2C(board.SCL, board.SDA)
+ads = ADS.ADS1115(i2c)
 
 class Sensor:
     """encapsulates senosr specification and its attached source"""
@@ -42,12 +48,32 @@ SENS_SPECS: dict[UUID, SensorSpec] = {
 
 
 """List of all Sensors"""
+# SENSOR_SPEEDOMETER = Sensor(
+#     SENS_SPECS[UUID.SPEEDOMETER],
+#     MockADC(SENS_SPECS[UUID.SPEEDOMETER].pin,
+#         SENS_SPECS[UUID.SPEEDOMETER].min,
+#         SENS_SPECS[UUID.SPEEDOMETER].max,
+#         error_prob=0
+#     )
+# )
+
+# SENSOR_FUEL = Sensor(
+#     SENS_SPECS[UUID.FUEL],
+#     MockADC(SENS_SPECS[UUID.FUEL].pin,
+#         SENS_SPECS[UUID.FUEL].min,
+#         SENS_SPECS[UUID.FUEL].max,
+#         error_prob=0
+#     )
+# )
 SENSOR_SPEEDOMETER = Sensor(
     SENS_SPECS[UUID.SPEEDOMETER],
-    MockADC(SENS_SPECS[UUID.SPEEDOMETER].pin,
-        SENS_SPECS[UUID.SPEEDOMETER].min,
-        SENS_SPECS[UUID.SPEEDOMETER].max,
-        error_prob=0
+    AnalogIn(ads, SENS_SPECS[UUID.SPEEDOMETER].pin,
+    )
+)
+
+SENSOR_FUEL = Sensor(
+    SENS_SPECS[UUID.FUEL],
+    AnalogIn(ads, SENS_SPECS[UUID.FUEL].pin,
     )
 )
 
@@ -62,14 +88,6 @@ SENSOR_ENGINE = Sensor(
     )
 )
 
-SENSOR_FUEL = Sensor(
-    SENS_SPECS[UUID.FUEL],
-    MockADC(SENS_SPECS[UUID.FUEL].pin,
-        SENS_SPECS[UUID.FUEL].min,
-        SENS_SPECS[UUID.FUEL].max,
-        error_prob=0
-    )
-)
 
 def _simulated_turn_indicator() -> int:
     """Repeat: left for 2 s, off for 4 s, right for 2 s, off for 4 s."""

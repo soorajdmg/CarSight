@@ -139,7 +139,7 @@ class NavIf(ServiceInterface):
         maneuver = MANEUVER_MAP.get(payload.get("man", ""))
         dist_m = payload.get("dist_m")
         if maneuver is None:
-            warn("Unknown maneuver", __name__, "NavIf@process_navigation")
+            warn(f"Unknown maneuver: {payload.get("man", "")}", __name__, "NavIf@process_navigation")
             return
         if (
             not isinstance(dist_m, (int, float))
