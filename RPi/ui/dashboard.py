@@ -37,7 +37,7 @@ class Dashboard(QWidget):
         self._allow_close = False
 
         self.setStyleSheet("background-color: #11151d;")
-
+        self.showFullScreen()
         self._timer = QTimer(self)
         self._timer.setInterval(ui_refresh_time)
         self._timer.timeout.connect(self.refresh)
