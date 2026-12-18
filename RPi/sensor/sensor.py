@@ -1,28 +1,34 @@
 from time import time_ns, monotonic
-
+from typing import Callable
 import board
-import busio
-import adafruit_ads1x15.ads1115 as ADS
-from adafruit_ads1x15 import AnalogIn, ads1x15
+from adafruit_ads1x15 import AnalogIn, ads1x15, ADS1115
 
 from .mock import MockADC
 from defs import NumericRecord, SensorSpec, SensorStatus, UUID
+from log import *
 
-i2c = busio.I2C(board.SCL, board.SDA)
-ads = ADS.ADS1115(i2c)
+i2c = board.I2C()
+ads = ADS1115(i2c)
 
 class Sensor:
     """encapsulates senosr specification and its attached source"""
-    def __init__(self, spec: SensorSpec, source: AnalogIn | MockADC) -> None:
+    def __init__(self, spec: SensorSpec, source: AnalogIn | MockADC, scalar:Callable[[float], float] | None = None) -> None:
         self.spec = spec
         self.source = source
-
+        if scalar is None:
+            min = self.spec.min
+            max = self.spec.max
+            # from observation: 1V = 8000
+            # measured sensor range is [11, 26400]
+            self.scaler = lambda x: (x - 11) / (26400 - 11) * (max - min) + min
+        else:
+            self.scaler = scalar
     def read(self) -> NumericRecord:
         now = time_ns()
         status = SensorStatus.OK
         value = float("nan")
         try:
-            value = float(self.source.value)
+            value = self.scaler(self.source.value)
             if value > self.spec.max or value < self.spec.min:
                 status = SensorStatus.VALUE_OUT_OF_BOUNDS
             else:
@@ -39,10 +45,12 @@ class Sensor:
 
 
 SENS_SPECS: dict[UUID, SensorSpec] = {
-    UUID.SPEEDOMETER   : SensorSpec(UUID.SPEEDOMETER   , "Speedometer"   , "km/h" , 0 , 180, ads1x15.Pin.A0),
-    UUID.FUEL          : SensorSpec(UUID.FUEL          , "Fuel Level"    , "L"    , 0 , 10 , ads1x15.Pin.A1),
-    UUID.TURN_INDICATOR: SensorSpec(UUID.TURN_INDICATOR, "Turn Indicator", "state", -1, 1  , ads1x15.Pin.A2),
-    UUID.ENGINE        : SensorSpec(UUID.ENGINE        , "Engine"        , "RPM"  , 0 , 10000, ads1x15.Pin.A3),
+    UUID.SPEEDOMETER    : SensorSpec(UUID.SPEEDOMETER    , "Speedometer"      , "km/h" , 0 , 180  , ads1x15.Pin.A0),
+    UUID.FUEL           : SensorSpec(UUID.FUEL           , "Fuel Level"       , "L"    , 0 , 10   , ads1x15.Pin.A1),
+    UUID.TURN_INDICATORL: SensorSpec(UUID.TURN_INDICATORL, "Turn Indicator L" , "state", 0 , 1    , ads1x15.Pin.A2),
+    UUID.TURN_INDICATORR: SensorSpec(UUID.TURN_INDICATORR, "Turn Indicator R" , "state", 0 , 1    , ads1x15.Pin.A3),
+    UUID.TURN_INDICATOR : SensorSpec(UUID.TURN_INDICATOR , "Turn Indicator"   , "state", -1, 1    , -1),
+    UUID.ENGINE         : SensorSpec(UUID.ENGINE         , "Engine"           , "RPM"  , 0 , 10000, -2),
 }
 """List of spec of all Sensors"""
 
@@ -73,8 +81,38 @@ SENSOR_SPEEDOMETER = Sensor(
 
 SENSOR_FUEL = Sensor(
     SENS_SPECS[UUID.FUEL],
-    AnalogIn(ads, SENS_SPECS[UUID.FUEL].pin,
-    )
+    AnalogIn(ads, SENS_SPECS[UUID.FUEL].pin)
+)
+SENSOR_TURN_INDICATORR = Sensor(
+    SENS_SPECS[UUID.TURN_INDICATORR],
+    AnalogIn(ads, SENS_SPECS[UUID.TURN_INDICATORR].pin)
+)
+SENSOR_TURN_INDICATORL = Sensor(
+    SENS_SPECS[UUID.TURN_INDICATORL],
+    AnalogIn(ads, SENS_SPECS[UUID.TURN_INDICATORL].pin)
+)
+
+def composite_LR_reading() -> int:
+    if SENSOR_TURN_INDICATORL.read().value > 0.5:
+        info("ret -1")
+        return -1
+    elif SENSOR_TURN_INDICATORR.read().value > 0.5:
+        info("ret +1")
+        return 1
+    else:
+        info("ret 0")
+        return 0
+
+SENSOR_TURN_INDICATOR = Sensor(
+    SENS_SPECS[UUID.TURN_INDICATOR],
+    MockADC(
+        SENS_SPECS[UUID.TURN_INDICATOR].pin,
+        SENS_SPECS[UUID.TURN_INDICATOR].min,
+        SENS_SPECS[UUID.TURN_INDICATOR].max,
+        error_prob=0,
+        value_fx=composite_LR_reading,
+    ),
+    scalar=lambda x: x
 )
 
 SENSOR_ENGINE = Sensor(
@@ -86,28 +124,4 @@ SENSOR_ENGINE = Sensor(
         value_fx=lambda *_ : SENSOR_SPEEDOMETER.read().value / 
             SENSOR_SPEEDOMETER.spec.max * SENS_SPECS[UUID.ENGINE].max
     )
-)
-
-
-def _simulated_turn_indicator() -> int:
-    """Repeat: left for 2 s, off for 4 s, right for 2 s, off for 4 s."""
-    phase = monotonic() % 12.0
-    if phase < 2.0:
-        return -1
-    if phase < 6.0:
-        return 0
-    if phase < 8.0:
-        return 1
-    return 0
-
-
-SENSOR_TURN_INDICATOR = Sensor(
-    SENS_SPECS[UUID.TURN_INDICATOR],
-    MockADC(
-        SENS_SPECS[UUID.TURN_INDICATOR].pin,
-        SENS_SPECS[UUID.TURN_INDICATOR].min,
-        SENS_SPECS[UUID.TURN_INDICATOR].max,
-        error_prob=0,
-        value_fx=_simulated_turn_indicator,
-    ),
 )
