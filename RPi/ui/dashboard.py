@@ -2,10 +2,10 @@ import math
 from typing import Callable
 
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPolygonF
+from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen, QPolygonF
 from PySide6.QtWidgets import QLabel, QWidget
 
-from defs import APP_NAME, FontDB, SensorStatus, UUID
+from defs import APP_NAME, FontDB, ManeuverType, SensorStatus, UUID
 from data_service import DataService
 from log import *
 from .gauge import GaugeWidget
@@ -49,91 +49,194 @@ _NAV_Y   = 310
 _NAV_X   = (_W - _NAV_W) // 2   # 220
 
 
-# ── Arrow polygon helper ───────────────────────────────────────────────────────
+# ── Arrow drawing helpers ──────────────────────────────────────────────────────
 
-def _arrow_polygon(cx: float, cy: float, size: float, direction: int) -> QPolygonF:
-    """
-    Build a solid white navigation-arrow polygon centred at (cx, cy).
-      direction  0 → straight up
-                -1 → turn left
-                +1 → turn right
-    `size` is the full height/width budget for the shape.
-    """
-    s  = size / 2.0
-    sw = s * 0.16        # half-width of shafts
-    hw = s * 0.44        # arrowhead half-width (wing span from centre to tip)
-    hh = s * 0.38        # arrowhead depth
+def _draw_straight_arrow(p: QPainter, cx, cy, s, sw, hw, hh) -> None:
+    tip_y  = cy - s
+    base_y = cy + s
+    neck_y = tip_y + hh
+    p.drawPolygon(QPolygonF([
+        QPointF(cx - sw, base_y),
+        QPointF(cx - sw, neck_y),
+        QPointF(cx - hw, neck_y),
+        QPointF(cx,      tip_y),
+        QPointF(cx + hw, neck_y),
+        QPointF(cx + sw, neck_y),
+        QPointF(cx + sw, base_y),
+    ]))
 
-    if direction == 0:
-        # Straight upward arrow — 7 vertices, clockwise from bottom-left
-        tip_y  = cy - s
-        base_y = cy + s
-        neck_y = tip_y + hh
-        return QPolygonF([
-            QPointF(cx - sw, base_y),
-            QPointF(cx - sw, neck_y),
-            QPointF(cx - hw, neck_y),
-            QPointF(cx,      tip_y),
-            QPointF(cx + hw, neck_y),
-            QPointF(cx + sw, neck_y),
-            QPointF(cx + sw, base_y),
-        ])
 
-    # ── Turn arrow ────────────────────────────────────────────────────────────
-    # Layout: vertical shaft (cx ± sw) from base_y up to top_y.
-    # At arm_y the shaft sprouts a horizontal arm in `sign` direction.
-    # The arrowhead sits at the end of the horizontal arm.
-    sign = 1.0 if direction == 1 else -1.0
-
-    top_y  = cy - s                 # top of vertical shaft
-    base_y = cy + s * 0.55          # bottom of vertical shaft
-    arm_y  = cy - s * 0.12          # centreline of horizontal arm
-
-    # Horizontal arm extents
-    arm_start_x = cx + sign * sw    # arm exits from the inner face of the shaft
-    arm_end_x   = cx + sign * s     # arrowhead tip x
-    neck_x      = arm_end_x - sign * hh   # base of arrowhead (back face)
-
-    h_top = arm_y - sw              # top edge of horizontal arm
-    h_bot = arm_y + sw              # bottom edge of horizontal arm
-
-    # 12-vertex clockwise polygon:
-    # Start at bottom-left, trace outer contour, close at start.
-    # For a RIGHT turn (sign=+1):
-    #   outer = left side, inner = right side of vertical shaft
-    # We work direction-independently by writing left=cx-sw, right=cx+sw
-    # and flipping the arm side based on sign.
-
-    # For the shaft top cap: the shaft continues from arm junction to top_y.
-    # The side that the arm exits from (inner) only goes up to arm_y;
-    # the outer side continues all the way to top_y.
-    outer_x = cx - sign * sw   # outer edge of shaft (away from turn)
-    inner_x = cx + sign * sw   # inner edge of shaft (toward turn)
-
-    return QPolygonF([
-        # bottom corners of vertical shaft
+def _draw_turn_arrow(p: QPainter, cx, cy, s, sw, hw, hh, sign: float) -> None:
+    top_y  = cy - s
+    base_y = cy + s * 0.55
+    arm_y  = cy - s * 0.12
+    arm_end_x = cx + sign * s
+    neck_x    = arm_end_x - sign * hh
+    h_top = arm_y - sw
+    h_bot = arm_y + sw
+    outer_x = cx - sign * sw
+    inner_x = cx + sign * sw
+    p.drawPolygon(QPolygonF([
         QPointF(outer_x, base_y),
         QPointF(inner_x, base_y),
-        # inner edge up to arm bottom junction
         QPointF(inner_x, h_bot),
-        # bottom of horizontal arm out to arrowhead base
         QPointF(neck_x,  h_bot),
-        # arrowhead lower flare
         QPointF(neck_x,  arm_y + hw),
-        # arrowhead tip
         QPointF(arm_end_x, arm_y),
-        # arrowhead upper flare
         QPointF(neck_x,  arm_y - hw),
-        # top of horizontal arm back to inner shaft face
         QPointF(neck_x,  h_top),
         QPointF(inner_x, h_top),
-        # inner edge continues up to top of shaft
         QPointF(inner_x, top_y),
-        # top cap of shaft
         QPointF(outer_x, top_y),
-        # outer edge down (outer has no arm interruption)
-        # (polygon auto-closes outer_x, top_y → outer_x, base_y)
-    ])
+    ]))
+
+
+def _draw_slight_arrow(p: QPainter, cx, cy, s, sw, hw, hh, sign: float) -> None:
+    """Diagonal upward arrow angled ~45° toward the turn side."""
+    # Tip is offset toward sign, base is offset away
+    tip_x  = cx + sign * s * 0.55
+    tip_y  = cy - s * 0.72
+    base_x = cx - sign * s * 0.42
+    base_y = cy + s * 0.72
+    # Direction vector along shaft
+    dx = tip_x - base_x
+    dy = tip_y - base_y
+    length = math.hypot(dx, dy)
+    ux, uy = dx / length, dy / length   # unit along shaft
+    px, py = -uy, ux                     # perpendicular (rotated 90° CCW)
+    # Neck point (where head meets shaft)
+    neck_x = tip_x - ux * hh * 1.1
+    neck_y = tip_y - uy * hh * 1.1
+    p.drawPolygon(QPolygonF([
+        QPointF(base_x + px * sw, base_y + py * sw),
+        QPointF(neck_x + px * sw, neck_y + py * sw),
+        QPointF(neck_x + px * hw, neck_y + py * hw),
+        QPointF(tip_x,            tip_y),
+        QPointF(neck_x - px * hw, neck_y - py * hw),
+        QPointF(neck_x - px * sw, neck_y - py * sw),
+        QPointF(base_x - px * sw, base_y - py * sw),
+    ]))
+
+
+def _draw_uturn_arrow(p: QPainter, cx, cy, s, sw, hw, hh, sign: float) -> None:
+    """U-turn: two parallel vertical shafts connected by a filled semicircular cap at top.
+    Drawn as a solid filled shape — no strokes, so it looks like the other arrows."""
+    shaft_w  = sw * 1.1          # half-width of each shaft
+    gap      = s * 0.30          # half-distance between shaft centres
+    top_y    = cy - s * 0.55     # top of shafts (where cap begins)
+    base_y   = cy + s * 0.60     # bottom of shafts
+
+    left_cx  = cx - gap          # centre x of left shaft
+    right_cx = cx + gap          # centre x of right shaft
+
+    # Filled semicircular cap connecting the two shafts at the top
+    # Outer radius = gap + shaft_w, inner radius = gap - shaft_w
+    cap_r_out = gap + shaft_w
+    cap_r_in  = gap - shaft_w
+    cap_cy    = top_y            # cap centre at top of shafts
+
+    # Build the entire shape as one filled polygon:
+    # Right shaft outer edge down → arrowhead → right shaft inner edge up →
+    # inner semicap (CW) → left shaft inner edge down → left shaft outer edge up →
+    # outer semicap (CCW back)
+    # Instead: use QPainterPath with arcTo for smooth cap
+    path = QPainterPath()
+    # Start bottom-left of left shaft (outer left)
+    path.moveTo(left_cx - shaft_w, base_y)
+    # Up left shaft outer edge to cap
+    path.lineTo(left_cx - shaft_w, cap_cy)
+    # Outer semicap: CCW from left to right (180° → 0°, sweep -180°)
+    path.arcTo(QRectF(cx - cap_r_out, cap_cy - cap_r_out,
+                      cap_r_out * 2, cap_r_out * 2),
+               180, -180)
+    # Down right shaft outer edge to arrowhead neck
+    path.lineTo(right_cx + shaft_w, base_y - hh * 1.1)
+    # Arrowhead right wing
+    path.lineTo(right_cx + hw, base_y - hh * 1.1)
+    # Arrowhead tip
+    path.lineTo(right_cx, base_y)
+    # Arrowhead left wing
+    path.lineTo(right_cx - hw, base_y - hh * 1.1)
+    # Up right shaft inner edge to inner cap
+    path.lineTo(right_cx - shaft_w, base_y - hh * 1.1)
+    path.lineTo(right_cx - shaft_w, cap_cy)
+    # Inner semicap: CW from right to left (0° → 180°, sweep +180°)
+    path.arcTo(QRectF(cx - cap_r_in, cap_cy - cap_r_in,
+                      cap_r_in * 2, cap_r_in * 2),
+               0, 180)
+    # Down left shaft inner edge to bottom
+    path.lineTo(left_cx + shaft_w, base_y)
+    path.closeSubpath()
+
+    p.setBrush(QColor("#ffffff"))
+    p.setPen(Qt.PenStyle.NoPen)
+    p.drawPath(path)
+
+
+def _draw_roundabout_arrow(p: QPainter, cx, cy, s, sw, hw, hh) -> None:
+    """Roundabout: filled annular arc (~270°) + tangential arrowhead at exit.
+    Drawn as a filled QPainterPath donut sector — same visual weight as other icons."""
+    r_out  = s * 0.52
+    r_in   = r_out - sw * 2.0   # ring thickness = 2 × shaft half-width
+    # Arc: CCW from bottom (270° in Qt = 6 o'clock) sweeping 270° CCW
+    # Qt angles: 0°=3-o'clock, CCW positive
+    # Start at bottom (270°), sweep 270° CCW → ends at 270+270=540 → mod 360 = 180° (9-o'clock / left)
+    # We want exit at top-right → let's start at bottom (270°) sweep 270° CCW → exit at 270+270=180° which is left.
+    # Instead: start at 270° (bottom), sweep -270° (CW) → exit at 270-270=0° (right/3-o'clock).
+    # Exit at 0° (right), tangent pointing upward. That's clean.
+    start_deg  = 270    # bottom
+    sweep_deg  = -270   # CW sweep → exit at right side (0°)
+
+    # Outer arc path (CW) then inner arc path (CCW back) = filled ring sector
+    path = QPainterPath()
+    # Outer arc CW from bottom to right
+    path.arcMoveTo(QRectF(cx - r_out, cy - r_out, r_out * 2, r_out * 2), start_deg)
+    path.arcTo(QRectF(cx - r_out, cy - r_out, r_out * 2, r_out * 2),
+               start_deg, sweep_deg)
+    # Connect to inner arc at exit end (right side, 0°)
+    path.lineTo(cx + r_in, cy)
+    # Inner arc CCW back from right to bottom
+    path.arcTo(QRectF(cx - r_in, cy - r_in, r_in * 2, r_in * 2),
+               0, 270)   # CCW from right back to bottom
+    path.closeSubpath()
+
+    p.setBrush(QColor("#ffffff"))
+    p.setPen(Qt.PenStyle.NoPen)
+    p.drawPath(path)
+
+    # Arrowhead at exit (right side, 0° = cx+r_out, cy)
+    # Tangent at 0° going CW = pointing upward (-y direction)
+    # Tip of arrowhead: extend outward from arc end tangentially (upward)
+    tip_x  = cx + r_out - sw        # mid-ring x at exit
+    tip_y  = cy - hh * 1.2          # tip points upward
+    neck_y = cy
+    p.drawPolygon(QPolygonF([
+        QPointF(tip_x - hw * 0.9, neck_y),
+        QPointF(tip_x + hw * 0.9, neck_y),
+        QPointF(tip_x,            tip_y),
+    ]))
+
+
+def _draw_arrive_arrow(p: QPainter, cx, cy, s, sw, hw, hh) -> None:
+    """Downward arrow with a horizontal bar at the bottom — destination reached."""
+    tip_y  = cy + s * 0.55
+    base_y = cy - s * 0.72
+    neck_y = tip_y - hh
+    # Downward arrow shaft + head
+    p.drawPolygon(QPolygonF([
+        QPointF(cx - sw, base_y),
+        QPointF(cx - sw, neck_y),
+        QPointF(cx - hw, neck_y),
+        QPointF(cx,      tip_y),
+        QPointF(cx + hw, neck_y),
+        QPointF(cx + sw, neck_y),
+        QPointF(cx + sw, base_y),
+    ]))
+    # Horizontal bar below arrowhead
+    bar_y  = tip_y + sw * 1.6
+    bar_hw = hw * 1.1
+    bar_h  = sw * 1.2
+    p.drawRect(QRectF(cx - bar_hw, bar_y, bar_hw * 2, bar_h))
 
 
 # ── NavPanel ──────────────────────────────────────────────────────────────────
@@ -144,18 +247,18 @@ class NavPanel(QWidget):
     def __init__(self, font_family: str, parent=None) -> None:
         super().__init__(parent)
         self.font_family = font_family
-        self._arrow  = 0
-        self._dist   = ""
-        self._active = False
+        self._maneuver = ManeuverType.CLEAR
+        self._dist     = ""
+        self._active   = False
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
 
-    def set_instruction(self, arrow: int, dist_text: str, active: bool) -> None:
-        changed = (arrow != self._arrow
+    def set_instruction(self, maneuver: ManeuverType, dist_text: str, active: bool) -> None:
+        changed = (maneuver != self._maneuver
                    or dist_text != self._dist
                    or active != self._active)
-        self._arrow  = arrow
-        self._dist   = dist_text
-        self._active = active
+        self._maneuver = maneuver
+        self._dist     = dist_text
+        self._active   = active
         if changed:
             self.update()
 
@@ -179,15 +282,39 @@ class NavPanel(QWidget):
                        "No navigation")
             return
 
-        # Arrow zone: left 36 % of panel
+        # Arrow zone: left 36% of panel
         zone_w   = w * 0.36
         arrow_cx = zone_w / 2.0
         arrow_cy = h / 2.0
         a_size   = h * 0.64
+        s  = a_size / 2.0
+        sw = s * 0.16
+        hw = s * 0.44
+        hh = s * 0.38
 
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QColor("#ffffff"))
-        p.drawPolygon(_arrow_polygon(arrow_cx, arrow_cy, a_size, self._arrow))
+
+        m = self._maneuver
+        if m == ManeuverType.STRAIGHT:
+            _draw_straight_arrow(p, arrow_cx, arrow_cy, s, sw, hw, hh)
+        elif m == ManeuverType.LEFT:
+            _draw_turn_arrow(p, arrow_cx, arrow_cy, s, sw, hw, hh, sign=-1.0)
+        elif m == ManeuverType.RIGHT:
+            _draw_turn_arrow(p, arrow_cx, arrow_cy, s, sw, hw, hh, sign=1.0)
+        elif m == ManeuverType.SLIGHTLEFT:
+            _draw_slight_arrow(p, arrow_cx, arrow_cy, s, sw, hw, hh, sign=-1.0)
+        elif m == ManeuverType.SLIGHTRIGHT:
+            _draw_slight_arrow(p, arrow_cx, arrow_cy, s, sw, hw, hh, sign=1.0)
+        elif m == ManeuverType.UTURN:
+            _draw_uturn_arrow(p, arrow_cx, arrow_cy, s, sw, hw, hh, sign=1.0)
+        elif m == ManeuverType.ROUNDABOUT:
+            _draw_roundabout_arrow(p, arrow_cx, arrow_cy, s, sw, hw, hh)
+        elif m == ManeuverType.ARRIVE:
+            _draw_arrive_arrow(p, arrow_cx, arrow_cy, s, sw, hw, hh)
+        else:
+            # Fallback: straight
+            _draw_straight_arrow(p, arrow_cx, arrow_cy, s, sw, hw, hh)
 
         # Thin divider
         p.setPen(QPen(QColor("#2a3242"), 1))
@@ -338,7 +465,7 @@ class Dashboard(QWidget):
         # ── Navigation panel ──────────────────────────────────────────────
         self._nav_panel = NavPanel(font_family=font, parent=self)
         self._nav_panel.setGeometry(_NAV_X, _NAV_Y, _NAV_W, _NAV_H)
-        self._nav_panel.set_instruction(0, "", False)
+        self._nav_panel.set_instruction(ManeuverType.CLEAR, "", False)
 
         # Z-order: large gauges → fuel above → nav panel + label on top
         spd.lower()
@@ -386,15 +513,13 @@ class Dashboard(QWidget):
         nav_rec = snapshot.get(UUID.NAV_WRITE)
         if nav_rec is not None and getattr(nav_rec, "value", None) is not None:
             m = nav_rec.value
-            if m.type.value == "clear":
-                self._nav_panel.set_instruction(0, "", False)
+            if m.type == ManeuverType.CLEAR:
+                self._nav_panel.set_instruction(ManeuverType.CLEAR, "", False)
             else:
-                mv = m.type.value.lower()
-                arrow = -1 if "left" in mv else (1 if "right" in mv else 0)
-                dist  = m.dist
+                dist      = m.dist
                 dist_text = f"{int(dist)}{m.dist_unit}" if dist >= 1 \
                             else f"{dist:.1f}{m.dist_unit}"
-                self._nav_panel.set_instruction(arrow, dist_text, True)
+                self._nav_panel.set_instruction(m.type, dist_text, True)
 
     # ── Window lifecycle ──────────────────────────────────────────────────────
 
