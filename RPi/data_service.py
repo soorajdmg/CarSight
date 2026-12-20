@@ -1,6 +1,7 @@
 import threading
 
 from time import time_ns
+from typing import Optional
 from sensor.sensor import Sensor, SENSOR_SPEEDOMETER, SENSOR_FUEL, SENSOR_TURN_INDICATOR, SENSOR_ENGINE
 from defs import Record, Maneuver, ManeuverType, NavRecord, SensorStatus, UUID
 from log import *
@@ -34,7 +35,7 @@ class DashboardItems:
         ]
 
         return readings
-    def get_sensor_list(self) -> list[Sensor|Maneuver]:
+    def get_sensor_list(self) -> list:
         """Returns list of all sensors currently being polled"""
         return [
             self.speedometer,
@@ -130,7 +131,7 @@ class DataService:
         with self._lock:
             self._store[UUID.NAV_WRITE] = record
 
-    def set_connected_device(self, connected: bool, device_name: str | None = None) -> None:
+    def set_connected_device(self, connected: bool, device_name: Optional[str] = None) -> None:
         """Update BLE connection state and the friendly name of the active device.
 
         BLE-specific discovery stays in BLEServer; this service owns the
@@ -160,6 +161,6 @@ class DataService:
         self.set_connected_device(connected, name if connected else None)
 
     @property
-    def sensor_list(self) -> list[Sensor|Maneuver]:
+    def sensor_list(self) -> list:
         """Returns list of all sensors currently being polled"""
         return self.board.get_sensor_list()

@@ -1,5 +1,5 @@
 import asyncio
-from typing import cast
+from typing import cast, Optional
 from defs import UUID, DBUS, BLE, DEFAULT_ADAPTER, SENSOR_NAME, BLUEZ_RULES
 
 from dbus_next.aio.message_bus import MessageBus
@@ -37,7 +37,7 @@ class BLEServer:
         self._connected_devices: set[str] = set()
         self._connected_device_names: dict[str, str] = {}
         self._connection_order: list[str] = []
-        self.bus: MessageBus | None = None
+        self.bus: Optional[MessageBus] = None
         info("Initialized BLE service", __name__, "__init__")
 
     def build_application(self):
@@ -195,8 +195,8 @@ class BLEServer:
     def _set_connected_devices(
         self,
         devices: set[str],
-        names: dict[str, str] | None = None,
-        preferred_path: str | None = None,
+        names: Optional[dict] = None,
+        preferred_path: Optional[str] = None,
     ) -> None:
         previous = self._connected_devices
         self._connected_devices = set(devices)

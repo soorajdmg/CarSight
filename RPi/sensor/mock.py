@@ -1,6 +1,7 @@
 import random
+import math
 from collections.abc import Callable
-from noise import pnoise1
+from typing import Optional
 
 class MockADC:
     """A mock ADC class. It simulates the purpose of `AnalogIn`.
@@ -12,7 +13,7 @@ class MockADC:
             min: float,
             max: float,
             error_prob: float=0,
-            value_fx: Callable[[], float] | None = None,
+            value_fx: Optional[Callable[[], float]] = None,
         ) -> None:
         """initiazlizes MockADC
 
@@ -36,7 +37,7 @@ class MockADC:
         return self._value_fx()
 
     def _default_random(self) -> int:
-        val = (pnoise1(self._randseed, octaves=4, persistence=0.5, lacunarity=2.0, base=42) + 1)/2
+        val = (math.sin(self._randseed) * 0.5 + math.sin(self._randseed * 2.3) * 0.3 + math.sin(self._randseed * 5.1) * 0.2 + 1) / 2
         self._randseed = self._randseed + 0.01
         if (random.random() > self.error_prob):
             return val * (self._max - self._min) + self._min

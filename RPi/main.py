@@ -76,4 +76,7 @@ async def main(qapp: QApplication):
 
 if __name__ == "__main__":
     qapp = QApplication(sys.argv)
-    asyncio.run(main(qapp), loop_factory=QEventLoop)
+    loop = QEventLoop(qapp)
+    asyncio.set_event_loop(loop)
+    with loop:
+        loop.run_until_complete(main(qapp))

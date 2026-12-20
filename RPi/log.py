@@ -7,8 +7,9 @@ Y = "\033[33m"
 R = "\033[31m"
 def fmt(f:str, m:str):
     if f == "": return ":"
-    elif m =="": return f"{U}{'/'.join(f.split("."))}.py{C}"
-    return f"{U}{'/'.join(f.split("."))}.py@{m}{C}"
+    path = '/'.join(f.split("."))
+    if m == "": return f"{U}{path}.py{C}"
+    return f"{U}{path}.py@{m}{C}"
     
 
 def info(msg, filep="", meth=""):
