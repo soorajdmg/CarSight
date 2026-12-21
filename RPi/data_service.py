@@ -2,7 +2,7 @@ import threading
 
 from time import time_ns
 from typing import Optional
-from sensor.sensor import Sensor, SENSOR_SPEEDOMETER, SENSOR_FUEL, SENSOR_TURN_INDICATOR, SENSOR_ENGINE
+from sensor.sensor import Sensor, SENSOR_SPEEDOMETER, SENSOR_FUEL, SENSOR_TURN_INDICATOR, SENSOR_ENGINE, HW_AVAILABLE
 from defs import Record, Maneuver, ManeuverType, NavRecord, SensorStatus, UUID
 from log import *
 

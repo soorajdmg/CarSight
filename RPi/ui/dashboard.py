@@ -356,7 +356,7 @@ class Dashboard(QWidget):
 
         self.setStyleSheet(f"background-color: {_BG};")
         self._build_gauges()
-        self.showFullScreen()
+        # self.showFullScreen()
 
         self._timer = QTimer(self)
         self._timer.setInterval(ui_refresh_time)
@@ -384,9 +384,12 @@ class Dashboard(QWidget):
         self._connection_label = QLabel(self)
         self._connection_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._connection_label.setStyleSheet(
-            f"QLabel {{ color: #7a8499; font-size: 11px; font-weight: 400;"
-            f" font-family: '{font}'; background: transparent; }}"
+            f"QLabel {{ color: #fff; font-family: '{font}'; background: transparent; }}"
         )
+        fnt = self._connection_label.font()
+        fnt.setPointSize(12)
+        fnt.setWeight(QFont.Weight.DemiBold)
+        self._connection_label.setFont(fnt)
         self._connection_label.setText(f"{APP_NAME}: Disconnected")
         self._connection_label.setGeometry(0, 4, _W, _CONN_H)
 
@@ -438,6 +441,40 @@ class Dashboard(QWidget):
                         _LARGE_D, _LARGE_D)
         self._gauges[en.id] = rpm
 
+        # ── Turn indicators (centred over the two large dials) ────────────
+        self._left_indicator = QLabel("←", self)
+        self._right_indicator = QLabel("→", self)
+        for indicator in (self._left_indicator, self._right_indicator):
+            indicator.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            indicator.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+            indicator.setStyleSheet(
+                "QLabel { color: #505868; background: transparent; }"
+            )
+            indicator_font = QFont(font)
+            indicator_font.setPointSize(34)
+            indicator_font.setWeight(QFont.Weight.Bold)
+            indicator.setFont(indicator_font)
+
+        indicator_size = 30
+        # Keep the two arrows together at the midpoint between the large dials.
+        # Each arrow remains a separate label so its active state can be colored
+        # independently. The group is centred at x=400, y=_LARGE_CY.
+        indicator_group_width = indicator_size * 2
+        indicator_group_x = (_W - indicator_group_width) // 2
+        indicator_y = _LARGE_CY - 150
+        self._left_indicator.setGeometry(
+            indicator_group_x,
+            indicator_y,
+            indicator_size,
+            indicator_size,
+        )
+        self._right_indicator.setGeometry(
+            indicator_group_x + indicator_size,
+            indicator_y,
+            indicator_size,
+            indicator_size,
+        )
+
         # ── Fuel gauge (small, centred, shifted down) ─────────────────────
         # Arc: -90° (left = E) → +90° (right = F), sweeps across top.
         # Centre is at y=290 so bottom (y=355) is partially behind nav panel.
@@ -473,6 +510,8 @@ class Dashboard(QWidget):
         fuel.raise_()
         self._nav_panel.raise_()
         self._connection_label.raise_()
+        self._left_indicator.raise_()
+        self._right_indicator.raise_()
 
     # ── Refresh ───────────────────────────────────────────────────────────────
 
@@ -492,6 +531,27 @@ class Dashboard(QWidget):
             else:
                 gauge.set_value(reading.value, ok=ok)
 
+        # Turn indicators: -1 = left, +1 = right, 0 = off.
+        # Keep both arrows dim when inactive; illuminate only the active side.
+        turn_rec = snapshot.get(UUID.TURN_INDICATOR)
+        turn_value = 0.0
+        if turn_rec is not None and getattr(turn_rec, "status", SensorStatus.OK) == SensorStatus.OK:
+            try:
+                turn_value = float(turn_rec.value)
+                if not math.isfinite(turn_value):
+                    turn_value = 0.0
+            except (TypeError, ValueError):
+                turn_value = 0.0
+
+        inactive_color = "#505868"
+        active_color = "#00e676"
+        self._left_indicator.setStyleSheet(
+            f"QLabel {{ color: {active_color if turn_value < -0.5 else inactive_color}; background: transparent; }}"
+        )
+        self._right_indicator.setStyleSheet(
+            f"QLabel {{ color: {active_color if turn_value > 0.5 else inactive_color}; background: transparent; }}"
+        )
+
         # Connection label
         conn_rec = snapshot.get(UUID.STATUS)
         name_rec = snapshot.get(UUID.DEVICE_NAME)
@@ -504,10 +564,7 @@ class Dashboard(QWidget):
             conn_text  = f"{APP_NAME}  ·  Disconnected"
             conn_color = "#505868"
         self._connection_label.setText(conn_text)
-        self._connection_label.setStyleSheet(
-            f"QLabel {{ color: {conn_color}; font-size: 11px; font-weight: 400;"
-            " background: transparent; }"
-        )
+        self._connection_label.setStyleSheet(f"color: {conn_color};")
 
         # Navigation panel
         nav_rec = snapshot.get(UUID.NAV_WRITE)

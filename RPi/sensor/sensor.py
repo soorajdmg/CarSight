@@ -10,15 +10,14 @@ try:
     from adafruit_ads1x15 import AnalogIn, ads1x15, ADS1115
     i2c = board.I2C()
     ads = ADS1115(i2c)
-    _HW_AVAILABLE = True
+    HW_AVAILABLE = True
     _PIN = [ads1x15.Pin.A0, ads1x15.Pin.A1, ads1x15.Pin.A2, ads1x15.Pin.A3]
 except Exception:
-    _HW_AVAILABLE = False
+    HW_AVAILABLE = False
     AnalogIn = None
     ads1x15 = None
     _PIN = [0, 1, 2, 3]
 
-_HW_AVAILABLE = False
 class Sensor:
     """encapsulates senosr specification and its attached source"""
     def __init__(self, spec: SensorSpec, source, scalar: Optional[Callable[[float], float]] = None) -> None:
@@ -37,12 +36,14 @@ class Sensor:
         status = SensorStatus.OK
         value = float("nan")
         try:
+            info(self.source.value)
             value = self.scaler(self.source.value)
             if value > self.spec.max or value < self.spec.min:
                 status = SensorStatus.VALUE_OUT_OF_BOUNDS
             else:
                 status = SensorStatus.OK
-        except Exception:
+        except Exception as E:
+            exception(f"Sesnor read failed {E}")
             status = SensorStatus.SENSOR_FAILED
 
         return NumericRecord(
@@ -65,9 +66,12 @@ SENS_SPECS: dict[UUID, SensorSpec] = {
 
 
 
-def _make_sensor(spec: SensorSpec, value_fx = None):
-    if _HW_AVAILABLE and AnalogIn is not None:
-        Sensor(spec, AnalogIn(ads, spec.pin))
+def _make_sensor(spec: SensorSpec, value_fx = None, use_mock=False):
+    info(f"{HW_AVAILABLE}")
+    if (not use_mock) and (HW_AVAILABLE and AnalogIn is not None):
+        info(f"Making real sensor {spec}")
+        return Sensor(spec, AnalogIn(ads, spec.pin))
+    info(f"Making Mock sensor {spec}")
     return Sensor(
         spec,
         MockADC(spec.pin, spec.min, spec.max, error_prob=0, value_fx=value_fx),
@@ -75,6 +79,8 @@ def _make_sensor(spec: SensorSpec, value_fx = None):
     )
 
 def composite_LR_reading() -> int:
+    print(SENSOR_TURN_INDICATORL.read())
+    print(SENSOR_TURN_INDICATORR.read())
     if SENSOR_TURN_INDICATORL.read().value > 0.5:
         return -1
     elif SENSOR_TURN_INDICATORR.read().value > 0.5:
@@ -91,8 +97,8 @@ SENSOR_SPEEDOMETER = _make_sensor(SENS_SPECS[UUID.SPEEDOMETER])
 SENSOR_FUEL = _make_sensor(SENS_SPECS[UUID.FUEL])
 SENSOR_TURN_INDICATORR = _make_sensor(SENS_SPECS[UUID.TURN_INDICATORR])
 SENSOR_TURN_INDICATORL = _make_sensor(SENS_SPECS[UUID.TURN_INDICATORL])
-SENSOR_TURN_INDICATOR = _make_sensor(SENS_SPECS[UUID.TURN_INDICATOR], value_fx=simulated_LR_readung)
+SENSOR_TURN_INDICATOR = _make_sensor(SENS_SPECS[UUID.TURN_INDICATOR], value_fx=composite_LR_reading, use_mock=True)
 
 def sim_engine() -> float:
     return SENSOR_SPEEDOMETER.read().value / SENSOR_SPEEDOMETER.spec.max * SENS_SPECS[UUID.ENGINE].max    
-SENSOR_ENGINE = _make_sensor(SENS_SPECS[UUID.ENGINE], value_fx=sim_engine)
+SENSOR_ENGINE = _make_sensor(SENS_SPECS[UUID.ENGINE], value_fx=sim_engine, use_mock=True)
