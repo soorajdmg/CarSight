@@ -36,7 +36,7 @@ class MockADC:
     def value(self) -> float:
         return self._value_fx()
 
-    def _default_random(self) -> int:
+    def _default_random(self) -> float:
         val = (math.sin(self._randseed) * 0.5 + math.sin(self._randseed * 2.3) * 0.3 + math.sin(self._randseed * 5.1) * 0.2 + 1) / 2
         self._randseed = self._randseed + 0.01
         if (random.random() > self.error_prob):

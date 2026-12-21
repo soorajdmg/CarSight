@@ -18,6 +18,7 @@ except Exception:
     ads1x15 = None
     _PIN = [0, 1, 2, 3]
 
+_HW_AVAILABLE = False
 class Sensor:
     """encapsulates senosr specification and its attached source"""
     def __init__(self, spec: SensorSpec, source, scalar: Optional[Callable[[float], float]] = None) -> None:
@@ -63,77 +64,35 @@ SENS_SPECS: dict[UUID, SensorSpec] = {
 """List of spec of all Sensors"""
 
 
-"""List of all Sensors"""
-# SENSOR_SPEEDOMETER = Sensor(
-#     SENS_SPECS[UUID.SPEEDOMETER],
-#     MockADC(SENS_SPECS[UUID.SPEEDOMETER].pin,
-#         SENS_SPECS[UUID.SPEEDOMETER].min,
-#         SENS_SPECS[UUID.SPEEDOMETER].max,
-#         error_prob=0
-#     )
-# )
 
-# SENSOR_FUEL = Sensor(
-#     SENS_SPECS[UUID.FUEL],
-#     MockADC(SENS_SPECS[UUID.FUEL].pin,
-#         SENS_SPECS[UUID.FUEL].min,
-#         SENS_SPECS[UUID.FUEL].max,
-#         error_prob=0
-#     )
-# )
-def _make_source(spec: SensorSpec):
-    if _HW_AVAILABLE:
-        return AnalogIn(ads, spec.pin)
-    return MockADC(spec.pin, spec.min, spec.max, error_prob=0)
-
-SENSOR_SPEEDOMETER = Sensor(
-    SENS_SPECS[UUID.SPEEDOMETER],
-    _make_source(SENS_SPECS[UUID.SPEEDOMETER]),
-)
-
-SENSOR_FUEL = Sensor(
-    SENS_SPECS[UUID.FUEL],
-    _make_source(SENS_SPECS[UUID.FUEL]),
-)
-SENSOR_TURN_INDICATORR = Sensor(
-    SENS_SPECS[UUID.TURN_INDICATORR],
-    _make_source(SENS_SPECS[UUID.TURN_INDICATORR]),
-)
-SENSOR_TURN_INDICATORL = Sensor(
-    SENS_SPECS[UUID.TURN_INDICATORL],
-    _make_source(SENS_SPECS[UUID.TURN_INDICATORL]),
-)
+def _make_sensor(spec: SensorSpec, value_fx = None):
+    if _HW_AVAILABLE and AnalogIn is not None:
+        Sensor(spec, AnalogIn(ads, spec.pin))
+    return Sensor(
+        spec,
+        MockADC(spec.pin, spec.min, spec.max, error_prob=0, value_fx=value_fx),
+        scalar=lambda x:x
+    )
 
 def composite_LR_reading() -> int:
     if SENSOR_TURN_INDICATORL.read().value > 0.5:
-        info("ret -1")
         return -1
     elif SENSOR_TURN_INDICATORR.read().value > 0.5:
-        info("ret +1")
         return 1
     else:
-        info("ret 0")
         return 0
 
-SENSOR_TURN_INDICATOR = Sensor(
-    SENS_SPECS[UUID.TURN_INDICATOR],
-    MockADC(
-        SENS_SPECS[UUID.TURN_INDICATOR].pin,
-        SENS_SPECS[UUID.TURN_INDICATOR].min,
-        SENS_SPECS[UUID.TURN_INDICATOR].max,
-        error_prob=0,
-        value_fx=composite_LR_reading,
-    ),
-    scalar=lambda x: x
-)
+def simulated_LR_readung() -> int:
+    return -1
 
-SENSOR_ENGINE = Sensor(
-    SENS_SPECS[UUID.ENGINE],
-    MockADC(SENS_SPECS[UUID.ENGINE].pin,
-        SENS_SPECS[UUID.ENGINE].min,
-        SENS_SPECS[UUID.ENGINE].max,
-        error_prob=0,
-        value_fx=lambda *_ : SENSOR_SPEEDOMETER.read().value / 
-            SENSOR_SPEEDOMETER.spec.max * SENS_SPECS[UUID.ENGINE].max
-    )
-)
+"""List of all Sensors"""
+SENSOR_SPEEDOMETER = _make_sensor(SENS_SPECS[UUID.SPEEDOMETER])
+
+SENSOR_FUEL = _make_sensor(SENS_SPECS[UUID.FUEL])
+SENSOR_TURN_INDICATORR = _make_sensor(SENS_SPECS[UUID.TURN_INDICATORR])
+SENSOR_TURN_INDICATORL = _make_sensor(SENS_SPECS[UUID.TURN_INDICATORL])
+SENSOR_TURN_INDICATOR = _make_sensor(SENS_SPECS[UUID.TURN_INDICATOR], value_fx=simulated_LR_readung)
+
+def sim_engine() -> float:
+    return SENSOR_SPEEDOMETER.read().value / SENSOR_SPEEDOMETER.spec.max * SENS_SPECS[UUID.ENGINE].max    
+SENSOR_ENGINE = _make_sensor(SENS_SPECS[UUID.ENGINE], value_fx=sim_engine)
